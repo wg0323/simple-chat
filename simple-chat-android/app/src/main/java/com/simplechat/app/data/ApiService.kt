@@ -1,0 +1,57 @@
+package com.simplechat.app.data
+
+import com.simplechat.app.data.model.ApiEnvelope
+import com.simplechat.app.data.model.ConversationDto
+import com.simplechat.app.data.model.FriendDto
+import com.simplechat.app.data.model.LoginRequest
+import com.simplechat.app.data.model.LoginResponse
+import com.simplechat.app.data.model.MessageDto
+import com.simplechat.app.data.model.RegisterRequest
+import okhttp3.RequestBody
+import retrofit2.http.Body
+import retrofit2.http.GET
+import retrofit2.http.Header
+import retrofit2.http.POST
+import retrofit2.http.Path
+import retrofit2.http.Query
+
+interface ApiService {
+
+    @POST("api/auth/login")
+    suspend fun login(@Body body: LoginRequest): ApiEnvelope<LoginResponse>
+
+    @POST("api/auth/register")
+    suspend fun register(@Body body: RegisterRequest): ApiEnvelope<LoginResponse>
+
+    @POST("api/auth/logout")
+    suspend fun logout(): ApiEnvelope<Any>
+
+    @GET("api/conversations")
+    suspend fun conversations(): ApiEnvelope<List<ConversationDto>>
+
+    @GET("api/conversations/{id}/messages")
+    suspend fun messages(
+        @Path("id") conversationId: String,
+        @Query("beforeSeq") beforeSeq: String?,
+        @Query("afterSeq") afterSeq: String?,
+        @Query("limit") limit: Int,
+    ): ApiEnvelope<List<MessageDto>>
+
+    @POST("api/messages")
+    suspend fun sendMessage(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Header("Content-Digest") contentDigest: String,
+        @Body body: RequestBody,
+    ): ApiEnvelope<MessageDto>
+
+    @POST("api/conversations/{id}/read")
+    suspend fun markRead(
+        @Path("id") conversationId: String,
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Header("Content-Digest") contentDigest: String,
+        @Body body: RequestBody,
+    ): ApiEnvelope<Any>
+
+    @GET("api/friends")
+    suspend fun friends(): ApiEnvelope<List<FriendDto>>
+}

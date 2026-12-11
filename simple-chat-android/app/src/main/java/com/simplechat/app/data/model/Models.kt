@@ -1,0 +1,82 @@
+package com.simplechat.app.data.model
+
+data class ApiEnvelope<T>(
+    val code: Int = -1,
+    val message: String? = null,
+    val data: T? = null,
+)
+
+class ApiException(message: String) : Exception(message)
+
+fun <T> ApiEnvelope<T>.requireData(): T {
+    if (code != 0) {
+        throw ApiException(message?.takeIf { it.isNotBlank() } ?: "请求失败（$code）")
+    }
+    return data ?: throw ApiException("响应缺少数据")
+}
+
+fun ApiEnvelope<*>.requireSuccess() {
+    if (code != 0) {
+        throw ApiException(message?.takeIf { it.isNotBlank() } ?: "请求失败（$code）")
+    }
+}
+
+data class LoginRequest(val username: String, val password: String)
+
+data class RegisterRequest(val username: String, val password: String, val nickname: String)
+
+data class LoginResponse(
+    val accessToken: String? = null,
+    val tokenType: String? = null,
+    val expiresIn: Int? = null,
+    val user: UserDto? = null,
+)
+
+data class UserDto(
+    val id: String? = null,
+    val username: String? = null,
+    val nickname: String? = null,
+    val avatarFileId: String? = null,
+    val signature: String? = null,
+)
+
+data class MessageDto(
+    val id: String? = null,
+    val conversationId: String? = null,
+    val seq: String? = null,
+    val senderId: String? = null,
+    val type: Int = 1,
+    val content: String? = null,
+    val clientMsgId: String? = null,
+    val createTime: String? = null,
+)
+
+data class ConversationDto(
+    val id: String? = null,
+    val type: Int = 1,
+    val title: String? = null,
+    val avatarFileId: String? = null,
+    val lastMessage: MessageDto? = null,
+    val unread: Int = 0,
+    val lastSeq: String? = null,
+    val lastReadSeq: String? = null,
+    val lastMessageTime: String? = null,
+)
+
+data class SendMessageBody(
+    val conversationId: String,
+    val type: Int = 1,
+    val content: String,
+    val clientMsgId: String,
+)
+
+data class MarkReadBody(val seq: Long)
+
+data class FriendDto(
+    val userId: String? = null,
+    val username: String? = null,
+    val nickname: String? = null,
+    val avatarFileId: String? = null,
+    val signature: String? = null,
+    val remark: String? = null,
+)

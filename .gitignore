@@ -1,0 +1,18 @@
+target/
+logs/
+*.iml
+.idea/
+.vscode/*
+
+
+# Android
+simple-chat-android/.gradle/
+simple-chat-android/build/
+simple-chat-android/app/build/
+simple-chat-android/local.properties
+*.keystore
+*.jks
+
+/db
+/deploy
+/docs
