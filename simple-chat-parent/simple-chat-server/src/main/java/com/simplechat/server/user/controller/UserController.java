@@ -2,7 +2,7 @@ package com.simplechat.server.user.controller;
 
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.Idempotent;
-import com.simplechat.framework.security.AuthUser;
+import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.user.dto.UpdateProfileRequest;
 import com.simplechat.server.user.service.UserService;
 import com.simplechat.server.user.vo.UserVO;
@@ -41,8 +41,8 @@ public class UserController {
     public Result<List<UserVO>> search(
             @Parameter(description = "用户名前缀或手机号", required = true)
             @RequestParam String keyword,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(userService.search(authUser.id(), keyword));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(userService.search(authUser.userId(), keyword));
     }
 
     @Operation(summary = "查看用户资料")
@@ -64,7 +64,7 @@ public class UserController {
             @Parameter(description = "请求体摘要，sha-256=:<base64>:", required = true)
             @RequestHeader(value = "Content-Digest", required = false) String contentDigest,
             @RequestBody @Valid UpdateProfileRequest request,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(userService.updateProfile(authUser.id(), request));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(userService.updateProfile(authUser.userId(), request));
     }
 }

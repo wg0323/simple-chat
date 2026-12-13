@@ -148,7 +148,7 @@ class ChatViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = ChatUiState.Error(e.message ?: "Failed to load messages")
+                _state.value = ChatUiState.Error(e.message ?: "加载消息失败")
             }
         }
     }
@@ -249,7 +249,7 @@ class ChatViewModel(
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            // 好友列表拉取失败时退回 “Member”，不影响消息展示。
+            // 好友列表拉取失败时退回“成员”，不影响消息展示。
         }
     }
 
@@ -267,7 +267,7 @@ class ChatViewModel(
         return ChatMessageUi(
             id = id.orEmpty(),
             seq = seq,
-            text = textContent ?: if (type == 2) "[Photo]" else if (type == 3) "[Voice]" else "",
+            text = textContent ?: if (type == 2) "[图片]" else if (type == 3) "[语音]" else "",
             mine = senderId == myUserId,
             timeLabel = formatTime(createTime),
             showTime = showTime || system,

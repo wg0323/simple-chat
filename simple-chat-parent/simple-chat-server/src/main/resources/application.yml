@@ -1,5 +1,6 @@
 server:
   port: 8080
+  forward-headers-strategy: framework
   servlet:
     encoding:
       charset: UTF-8
@@ -37,10 +38,32 @@ mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
 
+app:
+  auth:
+    issuer: simple-chat
+    key-id: k1
+    secret: ${AUTH_SECRET:simple-chat-dev-auth-secret-0123456789abcdef}
+    clock-skew: 60s
+    refresh-grace: 30s
+    max-sessions-per-client: 5
+    worker-id: ${AUTH_WORKER_ID:0}
+    datacenter-id: ${AUTH_DATACENTER_ID:0}
+    long-to-string: false
+    permit-paths:
+      - /api/auth/register
+    clients:
+      app:
+        path: /api/auth
+        audience: app
+        transport: body
+        grants: [password]
+        access-ttl: 30m
+        refresh-idle-ttl: 7d
+        refresh-absolute-ttl: 7d
+    captcha:
+      enabled: false
+
 simple-chat:
-  jwt:
-    secret: ${JWT_SECRET:simple-chat-dev-secret-0123456789abcdef}
-    expire-hours: 168
   ws:
     port: ${WS_PORT:8081}
     path: /ws

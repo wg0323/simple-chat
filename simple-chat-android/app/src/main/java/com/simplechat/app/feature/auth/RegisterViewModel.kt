@@ -21,6 +21,7 @@ data class RegisterUiState(
     val nickname: String = "",
     val loading: Boolean = false,
     val error: String? = null,
+    val success: Boolean = false,
 )
 
 class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel() {
@@ -56,10 +57,11 @@ class RegisterViewModel(private val authRepository: AuthRepository) : ViewModel(
             _state.update { it.copy(loading = true, error = null) }
             try {
                 authRepository.register(current.username, current.password, current.nickname)
+                _state.update { it.copy(loading = false, success = true) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: "Sign up failed") }
+                _state.update { it.copy(loading = false, error = e.message ?: "注册失败") }
             }
         }
     }

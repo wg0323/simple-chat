@@ -22,5 +22,10 @@ class AppContainer(context: Context) {
 
     val chatRepository = ChatRepository(apiClient.api, apiClient.gson)
 
-    val chatSocket = ChatSocket(apiClient.gson)
+    val chatSocket = ChatSocket(
+        gson = apiClient.gson,
+        tokenProvider = { forceRefresh -> apiClient.ensureValidAccessToken(forceRefresh) },
+        hasSession = { sessionStore.current != null },
+        onAuthFailure = { sessionStore.clear() },
+    )
 }

@@ -2,18 +2,15 @@ package com.simplechat.server.auth.service;
 
 import com.simplechat.common.exception.BizException;
 import com.simplechat.common.exception.ErrorCode;
-import com.simplechat.framework.security.JwtProperties;
-import com.simplechat.framework.security.JwtTokenProvider;
-import com.simplechat.framework.security.TokenBlacklistService;
-import com.simplechat.server.auth.dto.LoginRequest;
 import com.simplechat.server.auth.dto.RegisterRequest;
 import com.simplechat.server.auth.service.impl.AuthServiceImpl;
-import com.simplechat.server.auth.vo.TokenVO;
 import com.simplechat.server.user.entity.User;
 import com.simplechat.server.user.service.UserService;
+import com.simplechat.server.user.vo.UserVO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -22,7 +19,9 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -34,89 +33,88 @@ class AuthServiceTest {
     @Mock
     private UserService userService;
 
-    @Mock
-    private TokenBlacklistService tokenBlacklistService;
-
     private final PasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
     private AuthServiceImpl authService;
 
     @BeforeEach
     void setUp() {
-        JwtProperties properties = new JwtProperties();
-        properties.setSecret("simple-chat-test-secret-0123456789abcdef");
-        properties.setExpireHours(1);
-        JwtTokenProvider jwtTokenProvider = new JwtTokenProvider(properties);
-        authService = new AuthServiceImpl(userService, passwordEncoder,
-                jwtTokenProvider, tokenBlacklistService);
+        authService = new AuthServiceImpl(userService, passwordEncoder);
     }
 
     @Test
     void should_registerSuccess_when_usernameAvailable() {
-        RegisterRequest request = new RegisterRequest();
-        request.setUsername("alice");
-        request.setPassword("123456");
-        request.setNickname("Alice");
+        RegisterRequest request = registerRequest("alice", "123456", "Alice");
         when(userService.getByUsername("alice")).thenReturn(null);
-        when(userService.save(any(User.class))).thenAnswer(invocation -> {
-            User user = invocation.getArgument(0);
-            user.setId(1001L);
-            return true;
-        });
+        when(userService.save(any(User.class))).thenReturn(true);
 
-        TokenVO token = authService.register(request);
+        authService.register(request);
 
-        assertNotNull(token.getAccessToken());
-        assertEquals("alice", token.getUser().getUsername());
-        assertEquals("Alice", token.getUser().getNickname());
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userService).save(captor.capture());
+        User saved = captor.getValue();
+        assertEquals("alice", saved.getUsername());
+        assertEquals("Alice", saved.getNickname());
+        assertTrue(passwordEncoder.matches("123456", saved.getPasswordHash()));
+        assertEquals(0, saved.getStatus());
+        assertEquals(0, saved.getIsDeleted());
+    }
+
+    @Test
+    void should_useUsernameAsNickname_when_nicknameBlank() {
+        RegisterRequest request = registerRequest("alice", "123456", " ");
+        when(userService.getByUsername("alice")).thenReturn(null);
+        when(userService.save(any(User.class))).thenReturn(true);
+
+        authService.register(request);
+
+        ArgumentCaptor<User> captor = ArgumentCaptor.forClass(User.class);
+        verify(userService).save(captor.capture());
+        assertEquals("alice", captor.getValue().getNickname());
     }
 
     @Test
     void should_throwUsernameExists_when_usernameTaken() {
-        RegisterRequest request = new RegisterRequest();
-        request.setUsername("alice");
-        request.setPassword("123456");
+        RegisterRequest request = registerRequest("alice", "123456", "Alice");
         User existing = new User();
         existing.setId(1001L);
         existing.setUsername("alice");
         when(userService.getByUsername("alice")).thenReturn(existing);
 
         BizException exception = assertThrows(BizException.class, () -> authService.register(request));
+
         assertEquals(ErrorCode.USERNAME_EXISTS, exception.getErrorCode());
     }
 
     @Test
-    void should_throwPasswordError_when_passwordWrong() {
-        LoginRequest request = new LoginRequest();
-        request.setUsername("alice");
-        request.setPassword("wrong");
-        User user = new User();
-        user.setId(1001L);
-        user.setUsername("alice");
-        user.setPasswordHash(passwordEncoder.encode("123456"));
-        user.setStatus(0);
-        when(userService.getByUsername("alice")).thenReturn(user);
+    void should_throwSystemError_when_saveFails() {
+        RegisterRequest request = registerRequest("alice", "123456", "Alice");
+        when(userService.getByUsername("alice")).thenReturn(null);
+        when(userService.save(any(User.class))).thenReturn(false);
 
-        BizException exception = assertThrows(BizException.class, () -> authService.login(request));
-        assertEquals(ErrorCode.PASSWORD_ERROR, exception.getErrorCode());
+        BizException exception = assertThrows(BizException.class, () -> authService.register(request));
+
+        assertEquals(ErrorCode.SYSTEM_ERROR, exception.getErrorCode());
     }
 
     @Test
-    void should_loginSuccess_when_passwordMatches() {
-        LoginRequest request = new LoginRequest();
-        request.setUsername("alice");
-        request.setPassword("123456");
-        User user = new User();
-        user.setId(1001L);
-        user.setUsername("alice");
-        user.setNickname("Alice");
-        user.setPasswordHash(passwordEncoder.encode("123456"));
-        user.setStatus(0);
-        when(userService.getByUsername("alice")).thenReturn(user);
+    void should_returnProfile_when_currentUserExists() {
+        UserVO profile = new UserVO();
+        profile.setId(1001L);
+        profile.setUsername("alice");
+        when(userService.getProfile(1001L)).thenReturn(profile);
 
-        TokenVO token = authService.login(request);
+        UserVO result = authService.currentUser(1001L);
 
-        assertNotNull(token.getAccessToken());
-        assertEquals("alice", token.getUser().getUsername());
+        assertNotNull(result);
+        assertEquals("alice", result.getUsername());
+    }
+
+    private RegisterRequest registerRequest(String username, String password, String nickname) {
+        RegisterRequest request = new RegisterRequest();
+        request.setUsername(username);
+        request.setPassword(password);
+        request.setNickname(nickname);
+        return request;
     }
 }

@@ -35,6 +35,7 @@
         <minio.version>8.5.17</minio.version>
         <redisson.version>3.52.0</redisson.version>
         <knife4j.version>5.9.2</knife4j.version>
+        <auth-starter.version>1.1.1</auth-starter.version>
     </properties>
 
     <dependencyManagement>
@@ -93,6 +94,16 @@
                 <groupId>com.baizhukui</groupId>
                 <artifactId>knife4j-openapi3-jakarta-spring-boot-starter</artifactId>
                 <version>${knife4j.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.example.auth</groupId>
+                <artifactId>auth-web</artifactId>
+                <version>${auth-starter.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.example.auth</groupId>
+                <artifactId>auth-core</artifactId>
+                <version>${auth-starter.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

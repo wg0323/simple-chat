@@ -88,7 +88,7 @@ fun LoginScreen(
     ) {
         Spacer(Modifier.height(64.dp))
         Text(
-            text = stringResource(R.string.login_title_prefix) + " " + stringResource(R.string.brand_name),
+            text = stringResource(R.string.login_title_prefix) + stringResource(R.string.brand_name),
             color = TextPrimary,
             fontSize = 18.sp,
             fontWeight = FontWeight.Bold,

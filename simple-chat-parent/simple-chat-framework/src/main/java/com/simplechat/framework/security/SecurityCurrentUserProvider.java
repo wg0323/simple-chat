@@ -18,10 +18,6 @@ public class SecurityCurrentUserProvider implements CurrentUserProvider {
                 || authentication instanceof AnonymousAuthenticationToken) {
             return null;
         }
-        Object principal = authentication.getPrincipal();
-        if (principal instanceof AuthUser user) {
-            return String.valueOf(user.id());
-        }
         return authentication.getName();
     }
 }

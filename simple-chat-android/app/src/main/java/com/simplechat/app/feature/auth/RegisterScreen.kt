@@ -1,5 +1,6 @@
 package com.simplechat.app.feature.auth
 
+import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -22,10 +23,12 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -45,11 +48,19 @@ import com.simplechat.app.ui.theme.TextPrimary
 import com.simplechat.app.ui.theme.TextSecondary
 
 @Composable
-fun RegisterRoute(container: AppContainer, onBack: () -> Unit) {
+fun RegisterRoute(container: AppContainer, onBack: () -> Unit, onRegistered: () -> Unit) {
     val viewModel: RegisterViewModel = viewModel(factory = RegisterViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
     val requiredMessage = stringResource(R.string.login_required)
     val mismatchMessage = stringResource(R.string.password_mismatch)
+    val successMessage = stringResource(R.string.register_success)
+    val context = LocalContext.current
+    LaunchedEffect(state.success) {
+        if (state.success) {
+            Toast.makeText(context, successMessage, Toast.LENGTH_SHORT).show()
+            onRegistered()
+        }
+    }
     RegisterScreen(
         state = state,
         onUsernameChange = viewModel::onUsernameChange,

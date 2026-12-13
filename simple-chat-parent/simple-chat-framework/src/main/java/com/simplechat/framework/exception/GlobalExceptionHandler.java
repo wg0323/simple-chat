@@ -1,11 +1,13 @@
 package com.simplechat.framework.exception;
 
+import com.example.auth.core.error.AuthException;
 import com.simplechat.common.exception.BizException;
 import com.simplechat.common.exception.ErrorCode;
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.IdempotencyException;
 import jakarta.validation.ConstraintViolationException;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
@@ -27,6 +29,16 @@ public class GlobalExceptionHandler {
         ErrorCode errorCode = e.getErrorCode();
         return ResponseEntity.status(errorCode.getHttpStatus())
                 .body(Result.fail(errorCode.getCode(), e.getMessage()));
+    }
+
+    @ExceptionHandler(AuthException.class)
+    public ResponseEntity<Result<Void>> handleAuthException(AuthException e) {
+        ResponseEntity.BodyBuilder builder =
+                ResponseEntity.status(e.getErrorCode().getHttpStatus());
+        if (e.getRetryAfterSeconds() != null) {
+            builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()));
+        }
+        return builder.body(Result.fail(e.getErrorCode().getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(IdempotencyException.class)

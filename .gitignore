@@ -1,18 +1,56 @@
-target/
-logs/
-*.iml
+# ============================================================
+# 通用（所有仓库）
+# ============================================================
+# IDE 与系统垃圾文件
 .idea/
 .vscode/*
+*.iml
+*.ipr
+*.iws
+Thumbs.db
+desktop.ini
+.DS_Store
+*.log
 
+# 构建产物：Maven 与 Cargo 都用 target/
+target/
 
-# Android
-simple-chat-android/.gradle/
-simple-chat-android/build/
-simple-chat-android/app/build/
-simple-chat-android/local.properties
-*.keystore
+# 签名私钥，绝不入库
 *.jks
+*.keystore
 
+# 本地环境覆盖
+.env.local
+.env.*.local
+
+# 本地资产：数据库脚本/导出、部署配置、人读文档按个人约定不入库
 /db
 /deploy
 /docs
+
+# ============================================================
+# Spring Boot 后端
+# ============================================================
+# 运行日志（后端约定日志落 logs/）
+logs/
+# JVM 崩溃转储
+hs_err_pid*.log
+replay_pid*.log
+# 个人本地配置；application-dev.yml 属项目配置，要入库
+application-local.yml
+application-local.properties
+
+# ============================================================
+# Android（Kotlin + Compose）
+# ============================================================
+.gradle/
+build/
+# 本机 SDK 路径，必须忽略
+local.properties
+captures/
+.cxx/
+.externalNativeBuild/
+.kotlin/
+*.apk
+*.aab
+*.hprof

@@ -29,14 +29,18 @@ class AppViewModel(
         .map { session -> if (session == null) SessionState.LoggedOut else SessionState.LoggedIn(session) }
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.Loading)
 
+    private var connectedUserId: String? = null
+
     init {
         viewModelScope.launch {
             sessionStore.session.collect { session ->
                 sessionStore.updateCurrent(session)
                 if (session == null) {
+                    connectedUserId = null
                     socket.disconnect()
-                } else {
-                    socket.connect(session.token)
+                } else if (session.userId != connectedUserId) {
+                    connectedUserId = session.userId
+                    socket.connect()
                 }
             }
         }

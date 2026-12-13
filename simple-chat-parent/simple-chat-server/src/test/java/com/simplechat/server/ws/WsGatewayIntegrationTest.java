@@ -1,8 +1,10 @@
 package com.simplechat.server.ws;
 
+import com.example.auth.core.model.AuthTokens;
+import com.example.auth.core.session.SessionService;
+import com.example.auth.web.security.AccessTokenDecoder;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.simplechat.framework.security.JwtTokenProvider;
 import com.simplechat.server.chat.entity.Conversation;
 import com.simplechat.server.chat.service.ConversationService;
 import com.simplechat.server.chat.vo.MessageVO;
@@ -20,12 +22,15 @@ import java.net.http.HttpClient;
 import java.net.http.WebSocket;
 import java.time.LocalDateTime;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -44,7 +49,10 @@ class WsGatewayIntegrationTest {
     private NettyWsServer wsServer;
 
     @Autowired
-    private JwtTokenProvider jwtTokenProvider;
+    private SessionService sessionService;
+
+    @Autowired
+    private AccessTokenDecoder accessTokenDecoder;
 
     @Autowired
     private UserService userService;
@@ -99,8 +107,49 @@ class WsGatewayIntegrationTest {
         }
     }
 
+    @Test
+    void should_rejectHandshake_when_tokenMissing() {
+        CompletableFuture<WebSocket> future = HttpClient.newHttpClient()
+                .newWebSocketBuilder()
+                .buildAsync(wsUri(), new FrameListener(new LinkedBlockingQueue<>()));
+
+        assertThrows(ExecutionException.class, () -> future.get(FRAME_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void should_rejectHandshake_when_tokenInvalid() {
+        CompletableFuture<WebSocket> future = HttpClient.newHttpClient()
+                .newWebSocketBuilder()
+                .header("Authorization", "Bearer invalid-token")
+                .buildAsync(wsUri(), new FrameListener(new LinkedBlockingQueue<>()));
+
+        assertThrows(ExecutionException.class, () -> future.get(FRAME_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void should_rejectHandshake_when_sessionRevoked() throws Exception {
+        User alice = userService.getByUsername("alice");
+        assertNotNull(alice, "缺少测试账号 alice");
+        AuthTokens tokens = sessionService.login(alice.getId(), "app", "ws-revoke-device",
+                "127.0.0.1", "ws-test");
+        String familyId = accessTokenDecoder.decode(tokens.accessToken()).getClaimAsString("sid");
+        sessionService.logout(familyId, null, "app", "127.0.0.1", "ws-test");
+
+        CompletableFuture<WebSocket> future = HttpClient.newHttpClient()
+                .newWebSocketBuilder()
+                .header("Authorization", "Bearer " + tokens.accessToken())
+                .buildAsync(wsUri(), new FrameListener(new LinkedBlockingQueue<>()));
+
+        assertThrows(ExecutionException.class, () -> future.get(FRAME_TIMEOUT_SECONDS, TimeUnit.SECONDS));
+    }
+
+    private URI wsUri() {
+        return URI.create("ws://127.0.0.1:" + wsServer.port() + "/ws");
+    }
+
     private WsClient connect(Long userId) throws Exception {
-        String token = jwtTokenProvider.createToken(userId, "ws-test");
+        String token = sessionService.login(userId, "app", "ws-test-device", "127.0.0.1", "ws-test")
+                .accessToken();
         BlockingQueue<String> frames = new LinkedBlockingQueue<>();
         WebSocket socket = HttpClient.newHttpClient()
                 .newWebSocketBuilder()

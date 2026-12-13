@@ -2,7 +2,7 @@ package com.simplechat.server.media.controller;
 
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.Idempotent;
-import com.simplechat.framework.security.AuthUser;
+import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.media.service.MediaService;
 import com.simplechat.server.media.vo.MediaDownload;
 import com.simplechat.server.media.vo.MediaVO;
@@ -53,8 +53,8 @@ public class MediaController {
             @Parameter(description = "文件类型：image 或 voice；不传按 MIME 推断")
             @RequestParam(value = "type", required = false) String type,
             @RequestPart("file") MultipartFile file,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(mediaService.upload(file, type, authUser.id()));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(mediaService.upload(file, type, authUser.userId()));
     }
 
     @Operation(summary = "读取媒体文件")

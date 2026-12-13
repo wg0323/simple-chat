@@ -50,7 +50,7 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: "Log in failed") }
+                _state.update { it.copy(loading = false, error = e.message ?: "登录失败") }
             }
         }
     }

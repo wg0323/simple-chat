@@ -2,7 +2,7 @@ package com.simplechat.server.chat.controller;
 
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.Idempotent;
-import com.simplechat.framework.security.AuthUser;
+import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.chat.dto.MarkReadRequest;
 import com.simplechat.server.chat.service.ConversationService;
 import com.simplechat.server.chat.service.MessageService;
@@ -41,8 +41,8 @@ public class ConversationController {
     @Operation(summary = "会话列表")
     @ApiResponse(responseCode = "200", description = "按最后消息时间倒序的会话列表")
     @GetMapping
-    public Result<List<ConversationVO>> list(@AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(conversationService.listConversations(authUser.id()));
+    public Result<List<ConversationVO>> list(@AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(conversationService.listConversations(authUser.userId()));
     }
 
     @Operation(summary = "获取或创建单聊会话")
@@ -51,8 +51,8 @@ public class ConversationController {
     public Result<ConversationVO> single(
             @Parameter(description = "对方用户 ID", required = true)
             @RequestParam Long peerUserId,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(conversationService.getSingleVO(authUser.id(), peerUserId));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(conversationService.getSingleVO(authUser.userId(), peerUserId));
     }
 
     @Operation(summary = "历史消息或增量同步")
@@ -67,11 +67,11 @@ public class ConversationController {
             @RequestParam(required = false) Long afterSeq,
             @Parameter(description = "条数，历史最多 100，同步最多 200")
             @RequestParam(defaultValue = "50") int limit,
-            @AuthenticationPrincipal AuthUser authUser) {
+            @AuthenticationPrincipal AuthPrincipal authUser) {
         if (afterSeq != null) {
-            return Result.ok(messageService.sync(authUser.id(), id, afterSeq, limit));
+            return Result.ok(messageService.sync(authUser.userId(), id, afterSeq, limit));
         }
-        return Result.ok(messageService.history(authUser.id(), id, beforeSeq, limit));
+        return Result.ok(messageService.history(authUser.userId(), id, beforeSeq, limit));
     }
 
     @Operation(summary = "上报已读位置")
@@ -86,8 +86,8 @@ public class ConversationController {
             @Parameter(description = "会话 ID", required = true)
             @PathVariable Long id,
             @RequestBody @Valid MarkReadRequest request,
-            @AuthenticationPrincipal AuthUser authUser) {
-        conversationService.markRead(authUser.id(), id, request.getSeq());
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        conversationService.markRead(authUser.userId(), id, request.getSeq());
         return Result.ok();
     }
 }

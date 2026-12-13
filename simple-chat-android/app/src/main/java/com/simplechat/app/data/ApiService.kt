@@ -6,7 +6,10 @@ import com.simplechat.app.data.model.FriendDto
 import com.simplechat.app.data.model.LoginRequest
 import com.simplechat.app.data.model.LoginResponse
 import com.simplechat.app.data.model.MessageDto
+import com.simplechat.app.data.model.RefreshRequest
+import com.simplechat.app.data.model.RefreshTokenResponse
 import com.simplechat.app.data.model.RegisterRequest
+import com.simplechat.app.data.model.UserDto
 import okhttp3.RequestBody
 import retrofit2.http.Body
 import retrofit2.http.GET
@@ -21,10 +24,13 @@ interface ApiService {
     suspend fun login(@Body body: LoginRequest): ApiEnvelope<LoginResponse>
 
     @POST("api/auth/register")
-    suspend fun register(@Body body: RegisterRequest): ApiEnvelope<LoginResponse>
+    suspend fun register(@Body body: RegisterRequest): ApiEnvelope<Any>
 
     @POST("api/auth/logout")
-    suspend fun logout(): ApiEnvelope<Any>
+    suspend fun logout(@Body body: RefreshRequest): ApiEnvelope<Any>
+
+    @GET("api/auth/me")
+    suspend fun me(@Header("Authorization") authorization: String): ApiEnvelope<UserDto>
 
     @GET("api/conversations")
     suspend fun conversations(): ApiEnvelope<List<ConversationDto>>
@@ -54,4 +60,13 @@ interface ApiService {
 
     @GET("api/friends")
     suspend fun friends(): ApiEnvelope<List<FriendDto>>
+}
+
+/**
+ * 刷新接口独立客户端，避免请求拦截器与 401 重试共用同一条链路。
+ */
+interface RefreshApi {
+
+    @POST("api/auth/refresh")
+    suspend fun refresh(@Body body: RefreshRequest): ApiEnvelope<RefreshTokenResponse>
 }

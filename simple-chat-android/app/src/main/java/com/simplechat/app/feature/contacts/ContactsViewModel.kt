@@ -39,7 +39,7 @@ class ContactsViewModel(private val repository: ChatRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = ContactsUiState.Error(e.message ?: "Failed to load contacts")
+                _state.value = ContactsUiState.Error(e.message ?: "加载联系人失败")
             }
         }
     }

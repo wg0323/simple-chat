@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -33,6 +34,7 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.simplechat.app.AppContainer
 import com.simplechat.app.AppViewModel
+import com.simplechat.app.R
 import com.simplechat.app.SessionState
 import com.simplechat.app.feature.auth.LoginRoute
 import com.simplechat.app.feature.auth.RegisterRoute
@@ -69,7 +71,7 @@ private fun SplashScreen() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Text(
-                text = "Simple Chat",
+                text = stringResource(R.string.brand_name),
                 color = Color.White,
                 fontSize = 26.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -92,7 +94,11 @@ private fun AuthNav(container: AppContainer) {
             LoginRoute(container = container, onSignUp = { navController.navigate("register") })
         }
         composable("register") {
-            RegisterRoute(container = container, onBack = { navController.popBackStack() })
+            RegisterRoute(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onRegistered = { navController.popBackStack() },
+            )
         }
     }
 }

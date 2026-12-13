@@ -39,9 +39,13 @@ sealed interface SocketEvent {
 
 /**
  * 长连接：OkHttp 25s ping，断线 1s→30s 指数退避 + 抖动重连。
+ * 每次建连前通过 tokenProvider 取可用 access token，握手 401 时强制刷新一次。
  */
 class ChatSocket(
     private val gson: Gson,
+    private val tokenProvider: suspend (Boolean) -> String?,
+    private val hasSession: () -> Boolean,
+    private val onAuthFailure: suspend () -> Unit = {},
     private val url: String = ApiClient.WS_URL,
 ) {
 
@@ -59,35 +63,55 @@ class ChatSocket(
     private var token: String? = null
     private var manualClose = false
     private var attempt = 0
+    private var authFailureCount = 0
     private var generation = 0
+    private var connectJob: Job? = null
     private var reconnectJob: Job? = null
     private var heartbeatJob: Job? = null
 
     @Synchronized
-    fun connect(newToken: String) {
-        if (newToken == token && _state.value != SocketState.Disconnected) {
+    fun connect() {
+        if (_state.value == SocketState.Connected) {
             return
         }
-        token = newToken
         manualClose = false
         attempt = 0
+        authFailureCount = 0
         reconnectJob?.cancel()
-        openSocket()
+        connectJob?.cancel()
+        connectJob = scope.launch {
+            val fresh = tokenProvider(false)
+            if (fresh == null) {
+                _state.value = SocketState.Disconnected
+                if (hasSession()) {
+                    scheduleRetry(false)
+                }
+                return@launch
+            }
+            token = fresh
+            openSocket()
+        }
     }
 
     @Synchronized
     fun disconnect() {
         manualClose = true
+        connectJob?.cancel()
         reconnectJob?.cancel()
         heartbeatJob?.cancel()
         webSocket?.close(NORMAL_CLOSURE, "bye")
         webSocket = null
         token = null
+        authFailureCount = 0
         _state.value = SocketState.Disconnected
     }
 
+    @Synchronized
     private fun openSocket() {
         val currentToken = token ?: return
+        if (manualClose) {
+            return
+        }
         _state.value = SocketState.Connecting
         generation++
         val request = Request.Builder()
@@ -108,22 +132,49 @@ class ChatSocket(
         }
     }
 
-    private fun scheduleReconnect(closedGeneration: Int) {
+    private fun scheduleReconnect(closedGeneration: Int, forceRefresh: Boolean, authFailure: Boolean) {
         if (closedGeneration != generation) {
             return
         }
         heartbeatJob?.cancel()
         _state.value = SocketState.Disconnected
-        if (manualClose || token == null) {
+        if (manualClose || !hasSession()) {
             return
         }
-        val backoff = min(MAX_BACKOFF_MILLIS, BASE_BACKOFF_MILLIS shl min(attempt, 5))
-        attempt++
+        if (authFailure) {
+            authFailureCount++
+            if (authFailureCount >= MAX_AUTH_FAILURES) {
+                manualClose = true
+                scope.launch { onAuthFailure() }
+                return
+            }
+        }
+        scheduleRetry(forceRefresh)
+    }
+
+    /**
+     * 取 token 失败与会话失效是两种状态：会话还在时按退避继续取，只有本地会话清空才停止。
+     */
+    private fun scheduleRetry(forceRefresh: Boolean) {
         reconnectJob?.cancel()
         reconnectJob = scope.launch {
-            delay(backoff + Random.nextLong(0, JITTER_MILLIS))
-            if (!manualClose) {
-                openSocket()
+            while (!manualClose) {
+                val backoff = min(MAX_BACKOFF_MILLIS, BASE_BACKOFF_MILLIS shl min(attempt, 5))
+                attempt++
+                delay(backoff + Random.nextLong(0, JITTER_MILLIS))
+                if (manualClose) {
+                    return@launch
+                }
+                val fresh = tokenProvider(forceRefresh)
+                if (fresh != null) {
+                    token = fresh
+                    openSocket()
+                    return@launch
+                }
+                if (!hasSession()) {
+                    _state.value = SocketState.Disconnected
+                    return@launch
+                }
             }
         }
     }
@@ -135,6 +186,7 @@ class ChatSocket(
                 return
             }
             attempt = 0
+            authFailureCount = 0
             _state.value = SocketState.Connected
             startHeartbeat()
         }
@@ -147,11 +199,12 @@ class ChatSocket(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-            scheduleReconnect(listenerGeneration)
+            val authFailure = response?.code == 401
+            scheduleReconnect(listenerGeneration, authFailure, authFailure)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-            scheduleReconnect(listenerGeneration)
+            scheduleReconnect(listenerGeneration, false, false)
         }
     }
 
@@ -189,6 +242,7 @@ class ChatSocket(
         private const val MAX_BACKOFF_MILLIS = 30_000L
         private const val JITTER_MILLIS = 300L
         private const val HEARTBEAT_MILLIS = 30_000L
+        private const val MAX_AUTH_FAILURES = 2
         private const val PING_FRAME = """{"type":"ping"}"""
     }
 }

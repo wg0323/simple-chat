@@ -2,7 +2,7 @@ package com.simplechat.server.chat.controller;
 
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.Idempotent;
-import com.simplechat.framework.security.AuthUser;
+import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.chat.dto.SendMessageRequest;
 import com.simplechat.server.chat.service.MessageService;
 import com.simplechat.server.chat.vo.MessageVO;
@@ -40,7 +40,7 @@ public class MessageController {
             @Parameter(description = "请求体摘要，sha-256=:<base64>:", required = true)
             @RequestHeader(value = "Content-Digest", required = false) String contentDigest,
             @RequestBody @Valid SendMessageRequest request,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(messageService.send(authUser.id(), request));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(messageService.send(authUser.userId(), request));
     }
 }

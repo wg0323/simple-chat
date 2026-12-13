@@ -106,7 +106,7 @@ class ConversationListViewModel(
             throw e
         } catch (e: Exception) {
             if (_state.value !is ConversationListUiState.Ready) {
-                _state.value = ConversationListUiState.Error(e.message ?: "Failed to load conversations")
+                _state.value = ConversationListUiState.Error(e.message ?: "加载会话失败")
             }
         }
     }
@@ -115,7 +115,7 @@ class ConversationListViewModel(
         val isGroup = type == 2
         return ConversationItemUi(
             id = id.orEmpty(),
-            title = title?.takeIf { it.isNotBlank() } ?: "Simple Chat",
+            title = title?.takeIf { it.isNotBlank() } ?: "简易聊天",
             preview = previewOf(lastMessage),
             timeLabel = relativeTime(lastMessageTime),
             unread = unread,
@@ -159,9 +159,9 @@ class ConversationListViewModel(
         }
         val minutes = Duration.between(time, LocalDateTime.now()).toMinutes().coerceAtLeast(0)
         return when {
-            minutes < 60 -> "${minutes.coerceAtLeast(1)}m"
-            minutes < 24 * 60 -> "${minutes / 60}h"
-            minutes < 48 * 60 -> "1d"
+            minutes < 60 -> "${minutes.coerceAtLeast(1)}分钟"
+            minutes < 24 * 60 -> "${minutes / 60}小时"
+            minutes < 48 * 60 -> "1天"
             else -> time.format(MONTH_DAY_FORMAT)
         }
     }

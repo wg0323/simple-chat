@@ -1,8 +1,6 @@
 package com.simplechat.server.auth.service;
 
-import com.simplechat.server.auth.dto.LoginRequest;
 import com.simplechat.server.auth.dto.RegisterRequest;
-import com.simplechat.server.auth.vo.TokenVO;
 import com.simplechat.server.user.vo.UserVO;
 
 /**
@@ -10,11 +8,18 @@ import com.simplechat.server.user.vo.UserVO;
  */
 public interface AuthService {
 
-    TokenVO register(RegisterRequest request);
+    /**
+     * 注册账号；注册成功后由客户端重新登录。
+     *
+     * @param request 注册请求
+     */
+    void register(RegisterRequest request);
 
-    TokenVO login(LoginRequest request);
-
-    void logout(String authorizationHeader);
-
+    /**
+     * 查询当前用户资料。
+     *
+     * @param userId 用户 ID
+     * @return 用户资料
+     */
     UserVO currentUser(Long userId);
 }

@@ -2,7 +2,7 @@ package com.simplechat.server.group.controller;
 
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.Idempotent;
-import com.simplechat.framework.security.AuthUser;
+import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.group.dto.CreateGroupRequest;
 import com.simplechat.server.group.service.GroupService;
 import com.simplechat.server.group.vo.GroupVO;
@@ -42,8 +42,8 @@ public class GroupController {
             @Parameter(description = "请求体摘要，sha-256=:<base64>:", required = true)
             @RequestHeader(value = "Content-Digest", required = false) String contentDigest,
             @RequestBody @Valid CreateGroupRequest request,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(groupService.create(authUser.id(), request));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(groupService.create(authUser.userId(), request));
     }
 
     @Operation(summary = "群详情")
@@ -52,7 +52,7 @@ public class GroupController {
     public Result<GroupVO> detail(
             @Parameter(description = "群 ID", required = true)
             @PathVariable Long id,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(groupService.detail(authUser.id(), id));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(groupService.detail(authUser.userId(), id));
     }
 }

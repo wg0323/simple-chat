@@ -21,15 +21,36 @@ fun ApiEnvelope<*>.requireSuccess() {
     }
 }
 
-data class LoginRequest(val username: String, val password: String)
+data class LoginRequest(
+    val username: String,
+    val password: String,
+    val grantType: String = "password",
+    val deviceId: String,
+)
 
 data class RegisterRequest(val username: String, val password: String, val nickname: String)
+
+data class RefreshRequest(val refreshToken: String, val deviceId: String)
 
 data class LoginResponse(
     val accessToken: String? = null,
     val tokenType: String? = null,
     val expiresIn: Int? = null,
-    val user: UserDto? = null,
+    val refreshToken: String? = null,
+    val user: LoginUserDto? = null,
+)
+
+data class LoginUserDto(
+    val id: String? = null,
+    val clientId: String? = null,
+    val displayName: String? = null,
+)
+
+data class RefreshTokenResponse(
+    val accessToken: String? = null,
+    val refreshToken: String? = null,
+    val tokenType: String? = null,
+    val expiresIn: Int? = null,
 )
 
 data class UserDto(

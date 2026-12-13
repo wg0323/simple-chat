@@ -2,7 +2,7 @@ package com.simplechat.server.friend.controller;
 
 import com.simplechat.common.response.Result;
 import com.simplechat.framework.idempotency.Idempotent;
-import com.simplechat.framework.security.AuthUser;
+import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.friend.dto.SendFriendRequestRequest;
 import com.simplechat.server.friend.service.FriendService;
 import com.simplechat.server.friend.vo.FriendRequestVO;
@@ -39,8 +39,8 @@ public class FriendController {
     @Operation(summary = "好友列表")
     @ApiResponse(responseCode = "200", description = "好友列表")
     @GetMapping
-    public Result<List<FriendVO>> list(@AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(friendService.listFriends(authUser.id()));
+    public Result<List<FriendVO>> list(@AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(friendService.listFriends(authUser.userId()));
     }
 
     @Operation(summary = "好友申请列表")
@@ -49,8 +49,8 @@ public class FriendController {
     public Result<List<FriendRequestVO>> requests(
             @Parameter(description = "incoming-收到，outgoing-发出")
             @RequestParam(defaultValue = "incoming") String type,
-            @AuthenticationPrincipal AuthUser authUser) {
-        return Result.ok(friendService.listRequests(authUser.id(), type));
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(friendService.listRequests(authUser.userId(), type));
     }
 
     @Operation(summary = "发送好友申请")
@@ -63,8 +63,8 @@ public class FriendController {
             @Parameter(description = "请求体摘要，sha-256=:<base64>:", required = true)
             @RequestHeader(value = "Content-Digest", required = false) String contentDigest,
             @RequestBody @Valid SendFriendRequestRequest request,
-            @AuthenticationPrincipal AuthUser authUser) {
-        friendService.sendRequest(authUser.id(), request);
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        friendService.sendRequest(authUser.userId(), request);
         return Result.ok();
     }
 
@@ -77,8 +77,8 @@ public class FriendController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Parameter(description = "申请 ID", required = true)
             @PathVariable Long id,
-            @AuthenticationPrincipal AuthUser authUser) {
-        friendService.accept(authUser.id(), id);
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        friendService.accept(authUser.userId(), id);
         return Result.ok();
     }
 
@@ -91,8 +91,8 @@ public class FriendController {
             @RequestHeader(value = "Idempotency-Key", required = false) String idempotencyKey,
             @Parameter(description = "申请 ID", required = true)
             @PathVariable Long id,
-            @AuthenticationPrincipal AuthUser authUser) {
-        friendService.reject(authUser.id(), id);
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        friendService.reject(authUser.userId(), id);
         return Result.ok();
     }
 }

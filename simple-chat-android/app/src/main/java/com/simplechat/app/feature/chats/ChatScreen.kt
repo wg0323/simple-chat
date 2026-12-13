@@ -439,6 +439,7 @@ private fun MessageMeta(message: ChatMessageUi) {
 private fun ChatInputBar(onSend: (String) -> Unit) {
     var text by rememberSaveable { mutableStateOf("") }
     val canSend = text.isNotBlank()
+    val inputStyle = TextStyle(color = TextPrimary, fontSize = 12.sp, lineHeight = 16.sp)
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -458,20 +459,23 @@ private fun ChatInputBar(onSend: (String) -> Unit) {
             value = text,
             onValueChange = { text = it },
             singleLine = true,
-            textStyle = TextStyle(color = TextPrimary, fontSize = 12.sp),
+            textStyle = inputStyle,
             cursorBrush = SolidColor(Teal),
             modifier = Modifier
                 .weight(1f)
                 .height(40.dp)
                 .background(SurfaceGray, RoundedCornerShape(12.dp))
-                .padding(horizontal = 12.dp, vertical = 11.dp),
+                .padding(horizontal = 12.dp),
             decorationBox = { innerTextField ->
-                Box {
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.CenterStart,
+                ) {
                     if (text.isBlank()) {
                         Text(
                             text = stringResource(R.string.message_hint),
                             color = TextSecondary,
-                            fontSize = 12.sp,
+                            style = inputStyle,
                         )
                     }
                     innerTextField()
