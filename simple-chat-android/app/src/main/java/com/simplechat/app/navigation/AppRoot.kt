@@ -1,6 +1,11 @@
 package com.simplechat.app.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +19,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -21,10 +27,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavType
@@ -106,6 +114,19 @@ private fun AuthNav(container: AppContainer) {
 @Composable
 private fun MainNav(container: AppContainer) {
     val navController = rememberNavController()
+    val pendingChat by container.pendingChat.collectAsStateWithLifecycle()
+
+    LaunchedEffect(pendingChat) {
+        val target = pendingChat ?: return@LaunchedEffect
+        container.pendingChat.value = null
+        navController.navigate(
+            "chat/${target.conversationId}?title=${Uri.encode(target.title)}&group=${target.isGroup}"
+        ) {
+            launchSingleTop = true
+        }
+    }
+    NotificationPermissionGate()
+
     NavHost(navController = navController, startDestination = "home") {
         composable("home") {
             HomeRoute(
@@ -136,6 +157,31 @@ private fun MainNav(container: AppContainer) {
                 isGroup = entry.arguments?.getBoolean("group") ?: false,
                 onBack = { navController.popBackStack() },
             )
+        }
+    }
+}
+
+@Composable
+private fun NotificationPermissionGate() {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        return
+    }
+    val context = LocalContext.current
+    var requested by rememberSaveable { mutableStateOf(false) }
+    val launcher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) {}
+    LaunchedEffect(Unit) {
+        if (requested) {
+            return@LaunchedEffect
+        }
+        val granted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.POST_NOTIFICATIONS,
+        ) == PackageManager.PERMISSION_GRANTED
+        if (!granted) {
+            requested = true
+            launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
     }
 }

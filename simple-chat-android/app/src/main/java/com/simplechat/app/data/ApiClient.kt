@@ -29,7 +29,7 @@ class ApiClient(private val sessionStore: SessionStore) {
 
     val tokenRefresher = TokenRefresher(sessionStore, refreshApi)
 
-    private val okHttpClient = OkHttpClient.Builder()
+    val okHttpClient = OkHttpClient.Builder()
         .connectTimeout(10, TimeUnit.SECONDS)
         .readTimeout(20, TimeUnit.SECONDS)
         .addInterceptor { chain ->
@@ -45,6 +45,8 @@ class ApiClient(private val sessionStore: SessionStore) {
         }
         .authenticator(AuthAuthenticator(sessionStore, tokenRefresher))
         .build()
+
+    fun mediaUrl(fileId: String): String = BASE_URL + "api/media/" + fileId
 
     val api: ApiService = Retrofit.Builder()
         .baseUrl(BASE_URL)

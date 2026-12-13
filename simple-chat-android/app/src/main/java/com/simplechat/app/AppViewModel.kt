@@ -6,8 +6,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.data.ChatSocket
+import com.simplechat.app.data.ConversationTitleCache
 import com.simplechat.app.data.Session
 import com.simplechat.app.data.SessionStore
+import com.simplechat.app.data.SocketEvent
+import com.simplechat.app.notification.MessageNotifier
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -23,6 +26,8 @@ sealed interface SessionState {
 class AppViewModel(
     private val sessionStore: SessionStore,
     private val socket: ChatSocket,
+    private val messageNotifier: MessageNotifier,
+    private val conversationCache: ConversationTitleCache,
 ) : ViewModel() {
 
     val sessionState: StateFlow<SessionState> = sessionStore.session
@@ -38,9 +43,18 @@ class AppViewModel(
                 if (session == null) {
                     connectedUserId = null
                     socket.disconnect()
+                    messageNotifier.cancelAll()
+                    conversationCache.clear()
                 } else if (session.userId != connectedUserId) {
                     connectedUserId = session.userId
                     socket.connect()
+                }
+            }
+        }
+        viewModelScope.launch {
+            socket.events.collect { event ->
+                if (event is SocketEvent.MessageNew) {
+                    messageNotifier.notifyMessage(event)
                 }
             }
         }
@@ -48,7 +62,14 @@ class AppViewModel(
 
     companion object {
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
-            initializer { AppViewModel(container.sessionStore, container.chatSocket) }
+            initializer {
+                AppViewModel(
+                    sessionStore = container.sessionStore,
+                    socket = container.chatSocket,
+                    messageNotifier = container.messageNotifier,
+                    conversationCache = container.conversationCache,
+                )
+            }
         }
     }
 }

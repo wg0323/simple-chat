@@ -16,7 +16,7 @@
 
 ## 项目简介
 
-`simple-chat` 同时提供 Spring Boot 服务端和 Kotlin + Compose 客户端。M1–M4 已完成账号认证、媒体上传、好友与群聊、会话与消息、未读与增量同步，以及 Netty WebSocket + Redis Streams 跨节点投递。Android 端接入登录、会话列表、联系人、单聊/群聊文本消息、实时收发和断线重连。
+`simple-chat` 同时提供 Spring Boot 服务端和 Kotlin + Compose 客户端。M1–M5 已完成账号认证、媒体上传、好友与群聊、会话与消息、未读与增量同步、Netty WebSocket + Redis Streams 跨节点投递，以及 Android 端图片/语音/图文混合/Emoji/本地通知。Android 端接入登录、会话列表、联系人、单聊/群聊文本与富媒体消息、实时收发和断线重连。
 
 容量模型、Redis Streams 投递与扩容方案见 [docs/design.md](docs/design.md)。
 
@@ -36,7 +36,12 @@
 - √ 本地会话订阅表、在线状态（多端）、`conversation.changed` / `friend.request` 控制事件
 - √ Nginx 多实例：HTTP 七层 / WS 四层 `least_conn`
 - √ Android 客户端：中文界面、登录/注册、自动登录、静默刷新、会话列表、联系人、设置、单聊/群聊文本消息、WS 实时收发与重连
-- Android 端图片/语音消息、图文混合、Emoji、本地通知（规划中，M5）
+- √ Android 图片消息：相册/拍照、1~9 张、最长边 1600px JPEG 80%、网格气泡、全屏预览
+- √ Android 语音消息：按住录音/上滑取消、AAC 16kHz 单声道、语音气泡播放与时长
+- √ 输入栏参考微信：左侧语音/键盘切换、中间输入框或“按住 说话”、右侧 Emoji 与加号；加号面板只保留相册和拍照
+- √ Android 图文混合与 Unicode Emoji 面板（按光标位置插入）
+- √ Android 本地通知：Android 13+ 运行时权限、非当前会话提醒、点击进入会话
+- Android 端通知的后台送达受系统网络/进程策略限制，生产需接厂商推送（见常见问题）
 - 群聊创建与群信息页、个人资料编辑（Android 端，规划中，M6）
 - 压测与扩容演练（规划中，M6）
 
@@ -65,6 +70,7 @@
 | 接口文档 | Knife4j | 5.9.2 |
 | 工具 | Lombok + Hutool | 1.18.46 / 5.8.48 |
 | 客户端 | Kotlin + Jetpack Compose | 2.2.10 / BOM 2025.09.00 |
+| 客户端图片 | Coil（Compose） | 2.7.0 |
 | 客户端构建 | AGP / Gradle | 9.5.0 / 9.6.0 |
 | 客户端 SDK | minSdk / compileSdk | 26 / 36 |
 
@@ -80,11 +86,12 @@ simple-chat/
 │       └── src/main/resources/  # application.yml、logback-spring.xml
 ├── simple-chat-android/         # Kotlin + Compose 客户端
 │   ├── app/src/main/java/com/simplechat/app/
-│   │   ├── data/                # Retrofit、DataStore、WS 客户端、仓库
+│   │   ├── data/                # Retrofit、DataStore、WS 客户端、仓库、媒体压缩/上传/播放
 │   │   ├── feature/             # auth / chats / contacts / profile
-│   │   ├── navigation/          # AppRoot、登录与主界面导航
+│   │   ├── navigation/          # AppRoot、登录与主界面导航、通知深链参数
+│   │   ├── notification/        # 本地通知与通知渠道
 │   │   └── ui/                  # theme 与通用组件
-│   └── app/src/main/res/        # 头像、字符串、主题、网络安全配置
+│   └── app/src/main/res/        # 头像、字符串、主题、网络安全配置、FileProvider 路径
 ├── assets/                      # README 界面预览截图
 ├── db/
 │   ├── schema.sql               # 9 张表建表脚本（手工执行）
@@ -108,6 +115,7 @@ simple-chat/
 - auth-starter 1.1.1 已安装到本地 Maven 仓库；首次执行 `cd D:/MyProducts/auth-starter && mvn install`
 - Docker，运行 MySQL 8.0、Redis 6.2.6、MinIO；本机容器名为 `mysql-8.0`、`redis-6.2.6`、`minio`
 - Android SDK Platform 36（本机 `D:/Android/Sdk`），`adb` 位于 `D:/Android/Sdk/platform-tools/`
+- Android 13+ 首次进入主页会请求通知权限；首次按住麦克风会请求录音权限；拍照走系统相机，不需要额外权限
 - Python 3.11（快速开始里解析登录 token），curl
 - 端口 8080（HTTP）、8081（WebSocket）、3306（MySQL）、6379（Redis）、9000/9001（MinIO）
 
@@ -313,3 +321,15 @@ A: 先确认后端已启动且手机能访问开发机；`serverHost` 必须是�
 **Q: 点击首页搜索、通讯录加号或设置条目没有反应？**
 
 A: M4 只做了入口占位。好友搜索与申请、群聊创建、个人资料编辑在 M6 实现。
+
+**Q: App 切到后台后为什么收不到本地通知？**
+
+A: 当前通知是「进程内长连接 + 本地通知」，不是厂商推送。Android 15/16 会限制后台应用的网络能力，部分机型/模拟器会冻结缓存进程，WebSocket 随即断开，此时收不到消息也发不出通知；本机模拟器实测后台后 `10.0.2.2:8081` 连接被系统拒绝。生产环境必须接华为/小米/OPPO/vivo/荣耀、FCM/APNs 或极光/个推等厂商通道；本地通知只用于进程存活且网络可用的场景。
+
+**Q: 为什么第一次播放语音会稍慢？**
+
+A: `MediaPlayer` 的 HTTP 数据源无法携带 `Authorization`，`VoicePlayer` 会先用带登录态的 OkHttp 把语音下载到 `cacheDir`，再交给 `MediaPlayer` 播放；同一消息再次播放会命中本地缓存。
+
+**Q: 图片消息上传失败或图片一直显示占位？**
+
+A: 先确认后端 `/api/media` 可用、登录态未过期；图片下载同样需要 Bearer token，Coil 复用了 REST 的 OkHttp 拦截器与 401 自动刷新。若语音/图片超过服务端白名单或大小限制（图片 10MB、语音 5MB），会被拒绝。

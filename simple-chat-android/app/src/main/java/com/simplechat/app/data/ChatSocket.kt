@@ -1,5 +1,6 @@
 package com.simplechat.app.data
 
+import android.util.Log
 import com.google.gson.Gson
 import com.simplechat.app.data.model.MessageDto
 import kotlinx.coroutines.CoroutineScope
@@ -95,6 +96,7 @@ class ChatSocket(
 
     @Synchronized
     fun disconnect() {
+        Log.d(TAG, "disconnect")
         manualClose = true
         connectJob?.cancel()
         reconnectJob?.cancel()
@@ -185,6 +187,7 @@ class ChatSocket(
             if (listenerGeneration != generation) {
                 return
             }
+            Log.d(TAG, "onOpen")
             attempt = 0
             authFailureCount = 0
             _state.value = SocketState.Connected
@@ -199,11 +202,13 @@ class ChatSocket(
         }
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+            Log.w(TAG, "onFailure code=" + response?.code, t)
             val authFailure = response?.code == 401
             scheduleReconnect(listenerGeneration, authFailure, authFailure)
         }
 
         override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+            Log.d(TAG, "onClosed code=" + code + ", reason=" + reason)
             scheduleReconnect(listenerGeneration, false, false)
         }
     }
@@ -237,6 +242,7 @@ class ChatSocket(
     }
 
     companion object {
+        private const val TAG = "ChatSocket"
         private const val NORMAL_CLOSURE = 1000
         private const val BASE_BACKOFF_MILLIS = 1_000L
         private const val MAX_BACKOFF_MILLIS = 30_000L

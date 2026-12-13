@@ -8,9 +8,12 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.AppContainer
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
+import com.simplechat.app.data.ConversationTitleCache
 import com.simplechat.app.data.SocketEvent
 import com.simplechat.app.data.SocketState
 import com.simplechat.app.data.model.ConversationDto
+import com.simplechat.app.data.model.MessageContent
+import com.simplechat.app.data.model.MessageContentParser
 import com.simplechat.app.data.model.MessageDto
 import com.simplechat.app.ui.components.AvatarCatalog
 import kotlinx.coroutines.CancellationException
@@ -55,6 +58,7 @@ sealed interface ConversationListUiState {
 class ConversationListViewModel(
     private val repository: ChatRepository,
     private val socket: ChatSocket,
+    private val conversationCache: ConversationTitleCache,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ConversationListUiState>(ConversationListUiState.Loading)
@@ -100,7 +104,9 @@ class ConversationListViewModel(
             _state.value = ConversationListUiState.Loading
         }
         try {
-            val items = repository.conversations().map { it.toUi() }
+            val conversations = repository.conversations()
+            conversationCache.update(conversations)
+            val items = conversations.map { it.toUi() }
             _state.value = ConversationListUiState.Ready(items, socketConnected)
         } catch (e: CancellationException) {
             throw e
@@ -131,7 +137,15 @@ class ConversationListViewModel(
         }
         return when (message.type) {
             1, 4 -> ConversationPreview.Text(extractText(message.content).orEmpty())
-            2 -> ConversationPreview.Photo
+            2 -> {
+                val content = MessageContentParser.parse(message.type, message.content)
+                val caption = (content as? MessageContent.Images)?.text
+                if (caption.isNullOrBlank()) {
+                    ConversationPreview.Photo
+                } else {
+                    ConversationPreview.Text(caption)
+                }
+            }
             3 -> ConversationPreview.Voice
             else -> ConversationPreview.Unknown
         }
@@ -172,7 +186,11 @@ class ConversationListViewModel(
 
         fun factory(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
             initializer {
-                ConversationListViewModel(container.chatRepository, container.chatSocket)
+                ConversationListViewModel(
+                    repository = container.chatRepository,
+                    socket = container.chatSocket,
+                    conversationCache = container.conversationCache,
+                )
             }
         }
     }

@@ -4,9 +4,12 @@ import android.util.Base64
 import com.google.gson.Gson
 import com.simplechat.app.data.model.ConversationDto
 import com.simplechat.app.data.model.FriendDto
+import com.simplechat.app.data.model.ImageMessagePayload
 import com.simplechat.app.data.model.MarkReadBody
 import com.simplechat.app.data.model.MessageDto
+import com.simplechat.app.data.model.MessageImage
 import com.simplechat.app.data.model.SendMessageBody
+import com.simplechat.app.data.model.VoiceMessagePayload
 import com.simplechat.app.data.model.requireData
 import com.simplechat.app.data.model.requireSuccess
 import okhttp3.MediaType.Companion.toMediaType
@@ -27,10 +30,48 @@ class ChatRepository(
 
     suspend fun friends(): List<FriendDto> = api.friends().requireData()
 
-    suspend fun sendText(conversationId: String, text: String, clientMsgId: String): MessageDto {
+    suspend fun sendText(conversationId: String, text: String, clientMsgId: String): MessageDto =
+        send(
+            conversationId = conversationId,
+            type = TYPE_TEXT,
+            content = gson.toJson(mapOf("text" to text)),
+            clientMsgId = clientMsgId,
+        )
+
+    suspend fun sendImages(
+        conversationId: String,
+        images: List<MessageImage>,
+        text: String?,
+        clientMsgId: String,
+    ): MessageDto = send(
+        conversationId = conversationId,
+        type = TYPE_IMAGE,
+        content = gson.toJson(ImageMessagePayload(images = images, text = text?.takeIf { it.isNotBlank() })),
+        clientMsgId = clientMsgId,
+    )
+
+    suspend fun sendVoice(
+        conversationId: String,
+        fileId: String,
+        durationMs: Int,
+        clientMsgId: String,
+    ): MessageDto = send(
+        conversationId = conversationId,
+        type = TYPE_VOICE,
+        content = gson.toJson(VoiceMessagePayload(fileId = fileId, durationMs = durationMs)),
+        clientMsgId = clientMsgId,
+    )
+
+    private suspend fun send(
+        conversationId: String,
+        type: Int,
+        content: String,
+        clientMsgId: String,
+    ): MessageDto {
         val body = SendMessageBody(
             conversationId = conversationId,
-            content = gson.toJson(mapOf("text" to text)),
+            type = type,
+            content = content,
             clientMsgId = clientMsgId,
         )
         val bytes = gson.toJson(body).toByteArray(Charsets.UTF_8)
@@ -60,6 +101,9 @@ class ChatRepository(
 
     companion object {
         private const val PAGE_SIZE = 50
+        private const val TYPE_TEXT = 1
+        private const val TYPE_IMAGE = 2
+        private const val TYPE_VOICE = 3
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }

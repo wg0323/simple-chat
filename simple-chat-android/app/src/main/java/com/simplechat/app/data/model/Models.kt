@@ -91,6 +91,17 @@ data class SendMessageBody(
     val clientMsgId: String,
 )
 
+data class MediaDto(
+    val id: String? = null,
+    val fileName: String? = null,
+    val mimeType: String? = null,
+    val sizeBytes: Int? = null,
+    val url: String? = null,
+    val durationMs: Int? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+)
+
 data class MarkReadBody(val seq: Long)
 
 data class FriendDto(
