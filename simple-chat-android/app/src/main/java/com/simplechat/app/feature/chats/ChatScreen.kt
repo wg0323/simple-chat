@@ -8,7 +8,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,8 +48,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
-import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.BrokenImage
 import androidx.compose.material.icons.outlined.EmojiEmotions
@@ -64,6 +67,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,8 +76,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -104,7 +112,6 @@ import com.simplechat.app.ui.components.AvatarCatalog
 import com.simplechat.app.ui.components.StatusBarAppearance
 import com.simplechat.app.ui.components.UserAvatar
 import com.simplechat.app.ui.theme.BubbleIn
-import com.simplechat.app.ui.theme.DatePill
 import com.simplechat.app.ui.theme.Divider
 import com.simplechat.app.ui.theme.LightDivider
 import com.simplechat.app.ui.theme.NavBorder
@@ -113,11 +120,12 @@ import com.simplechat.app.ui.theme.Teal
 import com.simplechat.app.ui.theme.TextPrimary
 import com.simplechat.app.ui.theme.TextSecondary
 import com.simplechat.app.ui.theme.UnreadRed
+import kotlinx.coroutines.delay
 import java.io.File
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
+import java.time.LocalDateTime
 import java.util.Locale
 import java.util.UUID
+import kotlin.math.roundToInt
 
 @Composable
 fun ChatRoute(
@@ -306,6 +314,12 @@ private fun MessageList(
 ) {
     val listState = rememberLazyListState()
     var lastMessageId by remember { mutableStateOf<String?>(null) }
+    val now by produceState(initialValue = LocalDateTime.now()) {
+        while (true) {
+            delay(60_000L)
+            value = LocalDateTime.now()
+        }
+    }
 
     LaunchedEffect(state.messages.lastOrNull()?.id) {
         val newest = state.messages.lastOrNull() ?: return@LaunchedEffect
@@ -337,7 +351,7 @@ private fun MessageList(
     LazyColumn(
         state = listState,
         modifier = modifier.fillMaxWidth(),
-        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 8.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
         if (state.loadingOlder) {
@@ -356,47 +370,16 @@ private fun MessageList(
             items = state.messages,
             key = { _, message -> message.id },
             contentType = { _, message -> message.content::class.simpleName ?: "unknown" },
-        ) { index, message ->
-            val previousDate = state.messages.getOrNull(index - 1)?.timestamp?.toLocalDate()
-            val messageDate = message.timestamp?.toLocalDate()
-            Column {
-                if (messageDate != null && messageDate != previousDate) {
-                    DateSeparator(messageDate)
-                }
-                MessageBubble(
-                    message = message,
-                    title = title,
-                    isGroup = isGroup,
-                    mediaUrl = mediaUrl,
-                    playing = playingVoiceId == message.id,
-                    onPreviewImage = onPreviewImage,
-                    onPlayVoice = onPlayVoice,
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun DateSeparator(date: LocalDate) {
-    val label = when (date) {
-        LocalDate.now() -> stringResource(R.string.today)
-        LocalDate.now().minusDays(1) -> stringResource(R.string.yesterday)
-        else -> date.format(MONTH_DAY)
-    }
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Surface(color = DatePill, shape = RoundedCornerShape(6.dp)) {
-            Text(
-                text = label,
-                color = TextPrimary,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
-                modifier = Modifier.padding(horizontal = 14.dp, vertical = 4.dp),
+        ) { _, message ->
+            MessageBubble(
+                message = message,
+                now = now,
+                title = title,
+                isGroup = isGroup,
+                mediaUrl = mediaUrl,
+                playing = playingVoiceId == message.id,
+                onPreviewImage = onPreviewImage,
+                onPlayVoice = onPlayVoice,
             )
         }
     }
@@ -405,6 +388,7 @@ private fun DateSeparator(date: LocalDate) {
 @Composable
 private fun MessageBubble(
     message: ChatMessageUi,
+    now: LocalDateTime,
     title: String,
     isGroup: Boolean,
     mediaUrl: (String) -> String,
@@ -425,7 +409,7 @@ private fun MessageBubble(
         RoundedCornerShape(topStart = 0.dp, topEnd = 20.dp, bottomEnd = 20.dp, bottomStart = 20.dp)
     }
     val bubble: @Composable () -> Unit = {
-        Column(horizontalAlignment = Alignment.End) {
+        Column(horizontalAlignment = if (message.mine) Alignment.End else Alignment.Start) {
             when (val content = message.content) {
                 is ChatContentUi.Text -> TextBubble(
                     text = content.text,
@@ -461,7 +445,7 @@ private fun MessageBubble(
                     shape = bubbleShape,
                 )
             }
-            MessageMeta(message)
+            MessageMeta(message, now)
         }
     }
 
@@ -484,7 +468,7 @@ private fun MessageBubble(
                     )
                     bubble()
                 }
-                Spacer(Modifier.width(12.dp))
+                Spacer(Modifier.width(8.dp))
                 UserAvatar(imageRes = AvatarCatalog.self, size = 40.dp)
             }
         } else {
@@ -517,11 +501,11 @@ private fun MessageBubble(
                 size = 40.dp,
             )
         } else {
-            Spacer(Modifier.width(62.dp))
+            Spacer(Modifier.width(40.dp))
         }
         Column(
             modifier = Modifier
-                .padding(start = 22.dp)
+                .padding(start = 8.dp)
                 .fillMaxWidth(),
         ) {
             if (message.showHeader && peerName.isNotBlank()) {
@@ -630,7 +614,7 @@ private fun ImageGrid(
             image = image,
             mediaUrl = mediaUrl,
             onPreviewImage = onPreviewImage,
-            modifier = Modifier.size(width, height),
+            modifier = modifier.size(width, height),
         )
         return
     }
@@ -714,70 +698,85 @@ private fun VoiceBubble(
     onPlayVoice: (String, String?) -> Unit,
 ) {
     val textColor = if (mine) Color.White else TextPrimary
+    val seconds = voiceDurationSeconds(content.durationMs)
+    val bubbleWidth = (VOICE_MIN_WIDTH_DP +
+        seconds.coerceAtMost(VOICE_MAX_SCALE_SECONDS) * VOICE_WIDTH_PER_SECOND_DP)
+        .coerceAtMost(VOICE_MAX_WIDTH_DP)
+        .dp
     Surface(
         color = if (mine) Teal else BubbleIn,
         shape = shape,
         modifier = Modifier
-            .widthIn(min = 180.dp, max = 260.dp)
+            .width(bubbleWidth)
             .clickable(enabled = content.fileId != null) {
                 onPlayVoice(messageId, content.fileId)
             },
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 9.dp),
         ) {
-            Box(
-                modifier = Modifier
-                    .size(26.dp)
-                    .background(if (mine) Color.White else Teal, CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = if (playing) Icons.Filled.Stop else Icons.Filled.PlayArrow,
-                    contentDescription = stringResource(
-                        if (playing) R.string.voice_stop else R.string.voice_play
-                    ),
-                    tint = if (mine) Teal else Color.White,
-                    modifier = Modifier.size(16.dp),
-                )
+            if (mine) {
+                VoiceDurationLabel(seconds = seconds, color = textColor)
+                VoiceWaveIcon(color = textColor, playing = playing, mirrored = true)
+            } else {
+                VoiceWaveIcon(color = textColor, playing = playing, mirrored = false)
+                VoiceDurationLabel(seconds = seconds, color = textColor)
             }
-            Spacer(Modifier.width(8.dp))
-            VoiceWaveform(color = textColor, playing = playing, modifier = Modifier.weight(1f))
-            Spacer(Modifier.width(8.dp))
-            Text(
-                text = formatDuration(content.durationMs),
-                color = textColor,
-                fontSize = 12.sp,
-            )
         }
     }
 }
 
 @Composable
-private fun VoiceWaveform(color: Color, playing: Boolean, modifier: Modifier = Modifier) {
-    val alpha by animateFloatAsState(
-        targetValue = if (playing) 1f else 0.7f,
-        label = "voice-wave-alpha",
+private fun VoiceDurationLabel(seconds: Int, color: Color) {
+    Text(
+        text = "$seconds''",
+        color = color,
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Medium,
     )
-    Row(
-        modifier = modifier,
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(2.dp),
-    ) {
-        WAVE_HEIGHTS.forEach { barHeight ->
-            Box(
-                modifier = Modifier
-                    .width(2.dp)
-                    .height(barHeight.dp)
-                    .background(color.copy(alpha = alpha), RoundedCornerShape(1.dp)),
+}
+
+@Composable
+private fun VoiceWaveIcon(color: Color, playing: Boolean, mirrored: Boolean) {
+    val alpha = if (playing) {
+        val transition = rememberInfiniteTransition(label = "voice-wave-playing")
+        val pulse by transition.animateFloat(
+            initialValue = 0.45f,
+            targetValue = 1f,
+            animationSpec = infiniteRepeatable(tween(durationMillis = 450), RepeatMode.Reverse),
+            label = "voice-wave-alpha",
+        )
+        pulse
+    } else {
+        0.75f
+    }
+    Canvas(modifier = Modifier.size(18.dp)) {
+        val stroke = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+        val centerY = size.height / 2f
+        val baseX = if (mirrored) size.width - 4.dp.toPx() else 4.dp.toPx()
+        val startAngle = if (mirrored) 130f else -50f
+        val radii = floatArrayOf(4.dp.toPx(), 7.5.dp.toPx(), 11.dp.toPx())
+        radii.forEach { radius ->
+            drawArc(
+                color = color.copy(alpha = alpha),
+                startAngle = startAngle,
+                sweepAngle = 100f,
+                useCenter = false,
+                topLeft = Offset(baseX - radius, centerY - radius),
+                size = Size(radius * 2f, radius * 2f),
+                style = stroke,
             )
         }
     }
 }
 
 @Composable
-private fun MessageMeta(message: ChatMessageUi) {
+private fun MessageMeta(message: ChatMessageUi, now: LocalDateTime) {
+    val timestamp = message.timestamp
     when {
         message.status == MessageStatus.Failed -> Text(
             text = stringResource(R.string.failed),
@@ -793,8 +792,8 @@ private fun MessageMeta(message: ChatMessageUi) {
             modifier = Modifier.padding(top = 3.dp),
         )
 
-        message.showTime -> Text(
-            text = message.timeLabel,
+        message.showTime && timestamp != null -> Text(
+            text = ChatTimeFormat.format(timestamp, now),
             color = TextSecondary,
             fontSize = 10.sp,
             modifier = Modifier.padding(top = 3.dp),
@@ -1324,27 +1323,26 @@ private fun ChatImageUi.aspectRatio(): Float {
     return (width.toFloat() / height.toFloat()).coerceIn(0.4f, 3f)
 }
 
-private fun formatDuration(durationMs: Int): String {
-    val totalSeconds = (durationMs / 1000).coerceAtLeast(1)
-    return String.format(Locale.US, "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
-}
+private fun voiceDurationSeconds(durationMs: Int): Int =
+    (durationMs / 1000f).roundToInt().coerceAtLeast(1)
 
 private fun formatElapsed(elapsedMs: Long): String {
     val totalSeconds = (elapsedMs / 1000).coerceAtLeast(0)
     return String.format(Locale.US, "%02d:%02d", totalSeconds / 60, totalSeconds % 60)
 }
 
-private val MONTH_DAY = DateTimeFormatter.ofPattern("MM-dd")
 private const val DEFAULT_ASPECT_RATIO = 4f / 3f
 private const val MAX_IMAGES = 9
 private const val EMOJI_COLUMNS = 8
 private const val CANCEL_DRAG_PX = 80f
+private const val VOICE_MIN_WIDTH_DP = 68f
+private const val VOICE_WIDTH_PER_SECOND_DP = 2.4f
+private const val VOICE_MAX_WIDTH_DP = 200f
+private const val VOICE_MAX_SCALE_SECONDS = 60
 
 private enum class InputMode { Text, Voice }
 
 private enum class InputPanel { None, Emoji, Plus }
-
-private val WAVE_HEIGHTS = listOf(5, 9, 6, 13, 8, 16, 11, 18, 7, 14, 10, 17, 6, 12, 9, 15, 5, 11)
 
 private val EMOJIS = listOf(
     "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣",

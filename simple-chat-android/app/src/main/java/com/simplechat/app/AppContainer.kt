@@ -8,7 +8,9 @@ import com.simplechat.app.data.AuthRepository
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
 import com.simplechat.app.data.ConversationTitleCache
+import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.SessionStore
+import com.simplechat.app.data.SyncManager
 import com.simplechat.app.data.media.ImageCompressor
 import com.simplechat.app.data.media.MediaRepository
 import com.simplechat.app.data.media.VoicePlayer
@@ -37,6 +39,13 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(apiClient.api, sessionStore)
 
     val chatRepository = ChatRepository(apiClient.api, apiClient.gson)
+
+    val localMessageStore = LocalMessageStore()
+
+    val syncManager = SyncManager(
+        repository = chatRepository,
+        store = localMessageStore,
+    )
 
     val imageLoader: ImageLoader = ImageLoader.Builder(appContext)
         .okHttpClient(apiClient.okHttpClient)

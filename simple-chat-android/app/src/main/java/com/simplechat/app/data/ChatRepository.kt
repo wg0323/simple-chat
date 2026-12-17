@@ -28,6 +28,14 @@ class ChatRepository(
     suspend fun messages(conversationId: String, beforeSeq: String? = null): List<MessageDto> =
         api.messages(conversationId, beforeSeq, null, PAGE_SIZE).requireData()
 
+    suspend fun syncMessages(conversationId: String, afterSeq: Long, limit: Int): List<MessageDto> =
+        api.messages(
+            conversationId = conversationId,
+            beforeSeq = null,
+            afterSeq = afterSeq.toString(),
+            limit = limit,
+        ).requireData()
+
     suspend fun friends(): List<FriendDto> = api.friends().requireData()
 
     suspend fun sendText(conversationId: String, text: String, clientMsgId: String): MessageDto =

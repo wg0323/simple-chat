@@ -7,10 +7,14 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.data.ChatSocket
 import com.simplechat.app.data.ConversationTitleCache
+import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.Session
 import com.simplechat.app.data.SessionStore
 import com.simplechat.app.data.SocketEvent
+import com.simplechat.app.data.SyncManager
 import com.simplechat.app.notification.MessageNotifier
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
@@ -28,6 +32,8 @@ class AppViewModel(
     private val socket: ChatSocket,
     private val messageNotifier: MessageNotifier,
     private val conversationCache: ConversationTitleCache,
+    private val messageStore: LocalMessageStore,
+    private val syncManager: SyncManager,
 ) : ViewModel() {
 
     val sessionState: StateFlow<SessionState> = sessionStore.session
@@ -35,6 +41,7 @@ class AppViewModel(
         .stateIn(viewModelScope, SharingStarted.Eagerly, SessionState.Loading)
 
     private var connectedUserId: String? = null
+    private var syncJob: Job? = null
 
     init {
         viewModelScope.launch {
@@ -42,20 +49,42 @@ class AppViewModel(
                 sessionStore.updateCurrent(session)
                 if (session == null) {
                     connectedUserId = null
+                    syncJob?.cancel()
                     socket.disconnect()
                     messageNotifier.cancelAll()
                     conversationCache.clear()
+                    messageStore.clear()
                 } else if (session.userId != connectedUserId) {
                     connectedUserId = session.userId
+                    syncJob?.cancel()
+                    messageStore.clear()
                     socket.connect()
                 }
             }
         }
         viewModelScope.launch {
             socket.events.collect { event ->
-                if (event is SocketEvent.MessageNew) {
-                    messageNotifier.notifyMessage(event)
+                when (event) {
+                    is SocketEvent.MessageNew -> {
+                        messageNotifier.notifyMessage(event)
+                        messageStore.merge(event.conversationId, listOf(event.message))
+                    }
+                    is SocketEvent.Ready -> triggerSync()
+                    else -> Unit
                 }
+            }
+        }
+    }
+
+    private fun triggerSync() {
+        syncJob?.cancel()
+        syncJob = viewModelScope.launch {
+            try {
+                syncManager.sync()
+            } catch (e: CancellationException) {
+                throw e
+            } catch (_: Exception) {
+                // 补拉失败不打断连接，下次 ready 或进入会话页再补。
             }
         }
     }
@@ -68,6 +97,8 @@ class AppViewModel(
                     socket = container.chatSocket,
                     messageNotifier = container.messageNotifier,
                     conversationCache = container.conversationCache,
+                    messageStore = container.localMessageStore,
+                    syncManager = container.syncManager,
                 )
             }
         }

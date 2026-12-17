@@ -71,7 +71,10 @@ class ConversationListViewModel(
         refresh()
         viewModelScope.launch {
             socket.events.collect { event ->
-                if (event is SocketEvent.MessageNew || event is SocketEvent.ConversationChanged) {
+                if (event is SocketEvent.MessageNew ||
+                    event is SocketEvent.ConversationChanged ||
+                    event is SocketEvent.Ready
+                ) {
                     refreshSilently()
                 }
             }

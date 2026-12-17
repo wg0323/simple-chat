@@ -10,7 +10,9 @@ import com.simplechat.app.AppContainer
 import com.simplechat.app.R
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
+import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.SocketEvent
+import com.simplechat.app.data.SyncManager
 import com.simplechat.app.data.media.MediaRepository
 import com.simplechat.app.data.media.RecordedVoice
 import com.simplechat.app.data.media.VoicePlayer
@@ -64,7 +66,6 @@ data class ChatMessageUi(
     val seq: String?,
     val content: ChatContentUi,
     val mine: Boolean,
-    val timeLabel: String,
     val showTime: Boolean,
     val showHeader: Boolean = false,
     val system: Boolean,
@@ -97,6 +98,8 @@ class ChatViewModel(
     private val voiceRecorder: VoiceRecorder,
     private val voicePlayer: VoicePlayer,
     private val socket: ChatSocket,
+    private val syncManager: SyncManager,
+    private val messageStore: LocalMessageStore,
     private val mediaUrl: (String) -> String,
 ) : ViewModel() {
 
@@ -123,6 +126,13 @@ class ChatViewModel(
                 }
             }
         }
+        viewModelScope.launch {
+            syncManager.synced.collect { batch ->
+                if (batch.conversationId == conversationId) {
+                    applySynced(batch.messages)
+                }
+            }
+        }
     }
 
     fun retry() {
@@ -143,6 +153,7 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 val older = repository.messages(conversationId, beforeSeq = firstSeq.toString())
+                messageStore.merge(conversationId, older)
                 val ready = _state.value as? ChatUiState.Ready ?: return@launch
                 val merged = older.map { it.toUi() } + ready.messages
                 _state.value = ready.copy(messages = groupTimes(merged), loadingOlder = false)
@@ -168,7 +179,6 @@ class ChatViewModel(
             seq = null,
             content = ChatContentUi.Text(trimmed),
             mine = true,
-            timeLabel = now.format(TIME_LABEL),
             showTime = true,
             system = false,
             status = MessageStatus.Sending,
@@ -179,6 +189,7 @@ class ChatViewModel(
         viewModelScope.launch {
             try {
                 val sent = repository.sendText(conversationId, trimmed, clientMsgId)
+                messageStore.merge(conversationId, listOf(sent))
                 mergeMessage(sent.toUi(showTime = true), clientMsgId)
                 sent.seq?.toLongOrNull()?.let { markRead(it) }
             } catch (e: CancellationException) {
@@ -205,7 +216,6 @@ class ChatViewModel(
             seq = null,
             content = ChatContentUi.Images(items.toList(), caption),
             mine = true,
-            timeLabel = now.format(TIME_LABEL),
             showTime = true,
             system = false,
             status = MessageStatus.Sending,
@@ -232,6 +242,7 @@ class ChatViewModel(
                     updateTempContent(tempId, ChatContentUi.Images(items.toList(), caption))
                 }
                 val sent = repository.sendImages(conversationId, uploaded, caption, clientMsgId)
+                messageStore.merge(conversationId, listOf(sent))
                 mergeMessage(sent.toUi(showTime = true), clientMsgId)
                 sent.seq?.toLongOrNull()?.let { markRead(it) }
             } catch (e: CancellationException) {
@@ -323,7 +334,6 @@ class ChatViewModel(
                 durationMs = recorded.durationMs.toInt(),
             ),
             mine = true,
-            timeLabel = now.format(TIME_LABEL),
             showTime = true,
             system = false,
             status = MessageStatus.Sending,
@@ -341,6 +351,7 @@ class ChatViewModel(
                     durationMs = recorded.durationMs.toInt(),
                     clientMsgId = clientMsgId,
                 )
+                messageStore.merge(conversationId, listOf(sent))
                 mergeMessage(sent.toUi(showTime = true), clientMsgId)
                 sent.seq?.toLongOrNull()?.let { markRead(it) }
             } catch (e: CancellationException) {
@@ -357,9 +368,18 @@ class ChatViewModel(
                 if (isGroup) {
                     loadMemberNames()
                 }
-                val messages = repository.messages(conversationId).map { it.toUi() }
+                val history = repository.messages(conversationId)
+                messageStore.mergeHistory(conversationId, history)
+                val messages = messageStore.messages(conversationId).map { it.toUi() }
                 _state.value = ChatUiState.Ready(groupTimes(messages))
                 (messages.lastOrNull { !it.system }?.seq)?.toLongOrNull()?.let { markRead(it) }
+                val historyMaxSeq = history.mapNotNull { it.seq?.toLongOrNull() }.maxOrNull()
+                val syncedSeq = messageStore.syncedSeq(conversationId)
+                if (historyMaxSeq != null && syncedSeq != null && syncedSeq < historyMaxSeq) {
+                    viewModelScope.launch {
+                        syncManager.syncConversation(conversationId)
+                    }
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -369,6 +389,7 @@ class ChatViewModel(
     }
 
     private fun onIncoming(message: MessageDto) {
+        messageStore.merge(conversationId, listOf(message))
         val current = _state.value as? ChatUiState.Ready ?: return
         val id = message.id ?: return
         if (current.messages.any { it.id == id }) {
@@ -377,6 +398,26 @@ class ChatViewModel(
         val ui = message.toUi(showTime = true)
         mergeMessage(ui, message.clientMsgId)
         message.seq?.toLongOrNull()?.let { markRead(it) }
+    }
+
+    private fun applySynced(messages: List<MessageDto>) {
+        if (messages.isEmpty()) {
+            return
+        }
+        val state = _state.value as? ChatUiState.Ready ?: return
+        val incoming = messages.map { it.toUi(showTime = true) }
+        val incomingIds = incoming.map { it.id }.toSet()
+        val incomingClientIds = messages.mapNotNull { it.clientMsgId }.toSet()
+        var merged = state.messages
+        if (incomingClientIds.isNotEmpty()) {
+            merged = merged.filterNot { it.id.startsWith("tmp-") && it.clientMsgId in incomingClientIds }
+        }
+        merged = merged.filterNot { it.id in incomingIds } + incoming
+        val sorted = merged
+            .distinctBy { it.id }
+            .sortedWith(compareBy<ChatMessageUi> { it.seq?.toLongOrNull() ?: Long.MAX_VALUE })
+        _state.value = state.copy(messages = groupTimes(sorted))
+        messages.mapNotNull { it.seq?.toLongOrNull() }.maxOrNull()?.let { markRead(it) }
     }
 
     private fun markRead(seq: Long) {
@@ -444,20 +485,14 @@ class ChatViewModel(
         return unique.mapIndexed { index, message ->
             val next = unique.getOrNull(index + 1)
             val previous = unique.getOrNull(index - 1)
-            val sameSender = next != null && senderKey(next) == senderKey(message)
-            val gapToNext = if (next?.timestamp != null && message.timestamp != null) {
-                Duration.between(message.timestamp, next.timestamp).toMinutes()
-            } else {
-                0L
-            }
             val gapFromPrevious = if (previous?.timestamp != null && message.timestamp != null) {
                 Duration.between(previous.timestamp, message.timestamp).toMinutes()
             } else {
                 0L
             }
-            val showTime = next == null || !sameSender || gapToNext >= TIME_GROUP_MINUTES
+            val showTime = ChatTimeFormat.shouldShowMarker(message.timestamp, next?.timestamp)
             val showHeader = previous == null || senderKey(previous) != senderKey(message) ||
-                gapFromPrevious >= TIME_GROUP_MINUTES
+                gapFromPrevious >= ChatTimeFormat.MARKER_GAP_MINUTES
             message.copy(showTime = showTime, showHeader = showHeader)
         }
     }
@@ -507,7 +542,6 @@ class ChatViewModel(
             seq = seq,
             content = uiContent,
             mine = senderId == myUserId,
-            timeLabel = formatTime(createTime),
             showTime = showTime || system,
             system = system,
             status = MessageStatus.Sent,
@@ -518,11 +552,6 @@ class ChatViewModel(
             },
             timestamp = parseTime(createTime),
         )
-    }
-
-    private fun formatTime(raw: String?): String {
-        val parsed = parseTime(raw) ?: return ""
-        return parsed.format(TIME_LABEL)
     }
 
     private fun parseTime(raw: String?): LocalDateTime? {
@@ -547,12 +576,10 @@ class ChatViewModel(
     }
 
     companion object {
-        private const val TIME_GROUP_MINUTES = 3L
         private const val MAX_IMAGES = 9
         private const val MIN_RECORD_MS = 600L
         private const val RECORD_TICK_MS = 100L
         private val FULL_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
-        private val TIME_LABEL = DateTimeFormatter.ofPattern("HH:mm")
 
         fun factory(
             container: AppContainer,
@@ -569,6 +596,8 @@ class ChatViewModel(
                     voiceRecorder = container.voiceRecorder,
                     voicePlayer = container.voicePlayer,
                     socket = container.chatSocket,
+                    syncManager = container.syncManager,
+                    messageStore = container.localMessageStore,
                     mediaUrl = container::mediaUrl,
                 )
             }
