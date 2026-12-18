@@ -93,6 +93,7 @@ simple-chat/
 │   │   └── ui/                  # theme 与通用组件
 │   └── app/src/main/res/        # 头像、字符串、主题、网络安全配置、FileProvider 路径
 ├── assets/                      # README 界面预览截图
+├── docker-compose.yml           # 项目专属中间件编排（MySQL/Redis/MinIO 一键启动）
 ├── db/
 │   ├── schema.sql               # 9 张表建表脚本（手工执行）
 │   ├── auth.sql                 # auth-starter 三张认证表（手工执行）
@@ -113,63 +114,52 @@ simple-chat/
 
 - JDK 17+（本机 17.0.21），Maven 3.9+（本机 3.9.8）
 - auth-starter 1.1.1 已安装到本地 Maven 仓库；首次执行 `cd D:/MyProducts/auth-starter && mvn install`
-- Docker，运行 MySQL 8.0、Redis 6.2.6、MinIO；本机容器名为 `mysql-8.0`、`redis-6.2.6`、`minio`
+- Docker Desktop；中间件由项目根 `docker-compose.yml` 一键启动：`simple-chat-mysql`、`simple-chat-redis`、`simple-chat-minio`（独立容器名、端口与数据目录，不占用旧共享容器）
 - Android SDK Platform 36（本机 `D:/Android/Sdk`），`adb` 位于 `D:/Android/Sdk/platform-tools/`
 - Android 13+ 首次进入主页会请求通知权限；首次按住麦克风会请求录音权限；拍照走系统相机，不需要额外权限
 - Python 3.11（快速开始里解析登录 token），curl
-- 端口 8080（HTTP）、8081（WebSocket）、3306（MySQL）、6379（Redis）、9000/9001（MinIO）
+- 端口 8080（HTTP）、8081（WebSocket）、33306（MySQL）、36379（Redis）、39000/39001（MinIO）
 
 ## 快速开始
 
 ### 后端启动
 
 ```bash
-# 1. 启动 MySQL，映射 3306；本机已有 mysql-8.0 容器时跳过
-docker run -d --name mysql-8.0 -p 3306:3306 \
-  -e MYSQL_ROOT_PASSWORD=123456 mysql:8.0
+# 1. 启动项目专属中间件（MySQL / Redis / MinIO；独立端口 33306/36379/39000·39001，不占用旧共享容器）
+docker compose up -d
 
-# 2. 启动 Redis，映射 6379
-docker run -d --name redis-6.2.6 -p 6379:6379 redis:6.2.6
+# 2. 查看状态：simple-chat-mysql、simple-chat-redis 为 healthy，simple-chat-minio 为 running
+docker compose ps
 
-# 3. 启动 MinIO，9000 为 S3 端口，9001 为控制台
-docker run -d --name minio -p 9000:9000 -p 9001:9001 \
-  -e MINIO_ROOT_USER=admin -e MINIO_ROOT_PASSWORD=12345678 \
-  quay.io/minio/minio:latest server /data --console-address ":9001"
+# 3. 首次启动自动初始化 simple_chat 库（数据目录为空时执行 db/schema.sql、db/auth.sql、db/seed.sql；
+#    旧共享 mysql-8.0 正在运行且已有 simple_chat 时优先迁移；已有数据目录不会重复执行）
+docker logs simple-chat-mysql
 
-# 4. 导入表结构（一次）
-docker exec -i mysql-8.0 mysql -uroot -p123456 < db/schema.sql
-
-# 4.1 导入认证表（auth-starter 1.1.1，一次）
-docker exec -i mysql-8.0 mysql -uroot -p123456 simple_chat < db/auth.sql
-
-# 5. 导入测试账号（一次；INSERT IGNORE 不覆盖已有数据）
-docker exec -i mysql-8.0 mysql -uroot -p123456 < db/seed.sql
-
-# 6. 打包后端，产物在 simple-chat-parent/simple-chat-server/target/
+# 4. 打包后端，产物在 simple-chat-parent/simple-chat-server/target/
 cd simple-chat-parent
 mvn -DskipTests package
 
-# 7. 启动后端；数据库、Redis、MinIO 地址在 simple-chat-server/src/main/resources/application.yml 修改
+# 5. 启动后端；数据库、Redis、MinIO 地址在 simple-chat-server/src/main/resources/application.yml 修改
 java -Dfile.encoding=UTF-8 -jar simple-chat-server/target/simple-chat-server-1.0.0.jar
 
-# 8. 健康检查，返回 {"status":"UP"} 即启动成功；接口文档 http://127.0.0.1:8080/doc.html
+# 6. 健康检查，返回 {"status":"UP"} 即启动成功；接口文档 http://127.0.0.1:8080/doc.html
 curl -s http://127.0.0.1:8080/actuator/health
 
-# 9. 冒烟验证：注册 carol（已存在时返回 40901，可跳过）
+# 7. 冒烟验证：注册 carol（已存在时返回 40901，可跳过）
 curl -s -X POST http://127.0.0.1:8080/api/auth/register \
   -H "Content-Type: application/json" \
   -d '{"username":"carol","password":"123456","nickname":"Carol"}'
 
-# 10. 用 alice 登录并取出 accessToken；body 模式必须带 deviceId
+# 8. 用 alice 登录并取出 accessToken；body 模式必须带 deviceId
 TOKEN=$(curl -s -X POST http://127.0.0.1:8080/api/auth/login \
   -H "Content-Type: application/json" \
   -d '{"grantType":"password","username":"alice","password":"123456","deviceId":"curl-device-001"}' \
   | python -c "import sys,json;print(json.load(sys.stdin)['data']['accessToken'])")
 
-# 11. 带 token 查询当前用户，返回 alice 的资料
+# 9. 带 token 查询当前用户，返回 alice 的资料
 curl -s http://127.0.0.1:8080/api/auth/me -H "Authorization: Bearer $TOKEN"
 
-# 12. 刷新：body 模式必须带同一个 deviceId；refresh 一次性轮换
+# 10. 刷新：body 模式必须带同一个 deviceId；refresh 一次性轮换
 curl -s -X POST http://127.0.0.1:8080/api/auth/refresh \
   -H "Content-Type: application/json" \
   -d '{"refreshToken":"<登录响应中的 refreshToken>","deviceId":"curl-device-001"}'
@@ -200,11 +190,11 @@ Android 端先启动后端（8080/8081）；手机调试需与开发机同一 Wi
 | 配置项 | 说明 | 默认值 |
 | --- | --- | --- |
 | `server.port` | 后端 HTTP 端口 | `8080` |
-| `spring.datasource.url` | MySQL 连接串，库名 `simple_chat` | `jdbc:mysql://127.0.0.1:3306/simple_chat?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true` |
+| `spring.datasource.url` | MySQL 连接串，库名 `simple_chat`（`MYSQL_HOST`/`MYSQL_PORT` 可覆盖） | `jdbc:mysql://127.0.0.1:33306/simple_chat?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true` |
 | `spring.datasource.username` | MySQL 用户名 | `root` |
 | `spring.datasource.password` | MySQL 密码 | `123456` |
 | `spring.data.redis.host` | Redis 地址 | `127.0.0.1` |
-| `spring.data.redis.port` | Redis 端口 | `6379` |
+| `spring.data.redis.port` | Redis 端口 | `36379` |
 | `app.auth.secret` | auth-starter 签名密钥，至少 32 字节 | `simple-chat-dev-auth-secret-0123456789abcdef`（生产必须替换） |
 | `app.auth.clients.app.path` | 登录/刷新/登出/会话接口前缀 | `/api/auth` |
 | `app.auth.clients.app.access-ttl` | access token 有效期，最大 30 分钟 | `30m` |
@@ -214,11 +204,11 @@ Android 端先启动后端（8080/8081）；手机调试需与开发机同一 Wi
 | `simple-chat.ws.port` | Netty WebSocket 端口 | `8081` |
 | `simple-chat.ws.instance-id` | 实例标识，用于 consumer group 与 presence | `node-${server.port}` |
 | `simple-chat.ws.stream-key` | 投递 Stream key | `im:dispatch` |
-| `simple-chat.minio.endpoint` | MinIO 地址 | `http://127.0.0.1:9000` |
+| `simple-chat.minio.endpoint` | MinIO 地址 | `http://127.0.0.1:39000` |
 | `simple-chat.minio.bucket` | 媒体桶，启动时自动创建 | `simple-chat` |
 | `serverHost` | Android 访问的后端主机，配置在 `simple-chat-android/gradle.properties` | `192.168.0.150` |
 
-后端配置支持环境变量覆盖：`MYSQL_USERNAME`、`MYSQL_PASSWORD`、`REDIS_HOST`、`REDIS_PORT`、`AUTH_SECRET`、`AUTH_WORKER_ID`、`AUTH_DATACENTER_ID`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`WS_PORT`、`INSTANCE_ID`、`WS_STREAM_KEY`。
+后端配置支持环境变量覆盖：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USERNAME`、`MYSQL_PASSWORD`、`REDIS_HOST`、`REDIS_PORT`、`AUTH_SECRET`、`AUTH_WORKER_ID`、`AUTH_DATACENTER_ID`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`WS_PORT`、`INSTANCE_ID`、`WS_STREAM_KEY`。
 
 - 当前只配置了 `app` 一个认证端，`/api/auth` 的客户端根为 `/api`，starter 不会把 `/api/**` 绑定到 `ROLE_CLIENT_APP`；新增 web/admin 端时请把认证路径改为 `/api/{client}/auth`。
 - 仓库按约定忽略 `db/`、`docs/`、`deploy/`；新环境需把 auth-starter 的 `db/auth.sql` 复制到 `db/` 后执行。
@@ -261,10 +251,10 @@ docker run -d --name sc-nginx -p 8080:8080 -p 8081:8081 \
   -v "$PWD/deploy/nginx.local.conf:/etc/nginx/nginx.conf:ro" nginx:1.27.0
 
 # 4. 查看在线用户键；对返回的 im:online:{userId} 执行 SMEMBERS 可看到节点成员
-docker exec redis-6.2.6 redis-cli --scan --pattern "im:online:*"
+docker exec simple-chat-redis redis-cli --scan --pattern "im:online:*"
 
 # 5. 查看投递消费组，每个实例应有独立的 gw-{instanceId} 组
-docker exec redis-6.2.6 redis-cli XINFO GROUPS im:dispatch
+docker exec simple-chat-redis redis-cli XINFO GROUPS im:dispatch
 ```
 
 Windows 下 Docker 挂载路径转换异常时，把 `-v` 的宿主机路径改成绝对路径 `d:/MyProducts/simple-chat/deploy/nginx.local.conf`。
@@ -284,11 +274,11 @@ A: 修改 `server.port`，或先确认是否有旧进程占用 8080。
 
 **Q: 启动报 `Communications link failure`？**
 
-A: 确认 `mysql-8.0` 容器已启动、3306 未被本机 MySQL 服务占用；改端口后同步修改 `spring.datasource.url`。
+A: 确认 `simple-chat-mysql` 容器已启动（`docker compose ps`）、33306 未被本机其他进程占用；改端口后同步修改 `spring.datasource.url` 或设置 `MYSQL_PORT`。
 
 **Q: 上传返回 500，日志提示“MinIO 桶初始化失败，上传功能不可用”？**
 
-A: 检查 `simple-chat.minio.endpoint` 与 access/secret key，确认 9000 端口可访问；桶 `simple-chat` 在启动时自动创建。
+A: 检查 `simple-chat.minio.endpoint` 与 access/secret key，确认 39000 端口可访问；桶 `simple-chat` 在启动时自动创建。
 
 **Q: 调用 `PUT /api/users/me` 或 `POST /api/media` 返回 400？**
 

@@ -11,7 +11,7 @@ spring:
   application:
     name: simple-chat
   datasource:
-    url: jdbc:mysql://127.0.0.1:3306/simple_chat?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
+    url: jdbc:mysql://${MYSQL_HOST:127.0.0.1}:${MYSQL_PORT:33306}/simple_chat?useUnicode=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai&useSSL=false&allowPublicKeyRetrieval=true
     username: ${MYSQL_USERNAME:root}
     password: ${MYSQL_PASSWORD:123456}
     driver-class-name: com.mysql.cj.jdbc.Driver
@@ -21,7 +21,7 @@ spring:
   data:
     redis:
       host: ${REDIS_HOST:127.0.0.1}
-      port: ${REDIS_PORT:6379}
+      port: ${REDIS_PORT:36379}
       database: 0
       timeout: 3s
   servlet:
@@ -74,7 +74,7 @@ simple-chat:
     presence-ttl-seconds: 90
     claim-idle-seconds: 60
   minio:
-    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:9000}
+    endpoint: ${MINIO_ENDPOINT:http://127.0.0.1:39000}
     access-key: ${MINIO_ACCESS_KEY:admin}
     secret-key: ${MINIO_SECRET_KEY:12345678}
     bucket: simple-chat

@@ -1,0 +1,114 @@
+# 项目专属中间件编排（本地开发 / Windows Docker Desktop 单机）
+#
+# 全部使用 simple-chat-* 新容器名、新端口与独立数据目录，不触碰原有共享容器
+# （mysql-8.0 / redis-6.2.6 / minio）及其他项目的容器。
+#
+# 端口映射（宿主机 -> 容器）：
+#   MySQL  33306 -> 3306
+#   Redis  36379 -> 6379
+#   MinIO  39000 -> 9000（API）、39001 -> 9001（Console）
+#
+# 数据目录（宿主机）：D:/docker/simple-chat/{mysql,redis,minio}/data
+#
+# 资源上限（开发环境）：MySQL 2048m / Redis 2560m / MinIO 1024m
+#
+# 用法：
+#   docker compose up -d
+#   docker compose ps
+#   docker compose stop        # 只停容器；恢复用 docker compose up -d
+#   docker compose down        # 删容器+网络，数据仍在（禁止加 -v）
+#
+# 首次初始化（均幂等，仅在独立数据目录为空时执行）：
+#   MySQL  /docker-entrypoint-initdb.d/10-simple-chat.sh：
+#          优先从旧共享 mysql-8.0（host.docker.internal:3306）导出 simple_chat 迁移；
+#          旧库不可达时按 db/schema.sql + db/auth.sql + db/seed.sql 建库。
+#          日志：docker logs simple-chat-mysql
+#   MinIO  入口脚本在数据目录为空时从 D:/docker/minio/data 拷贝 simple-chat 桶与 .minio.sys
+#          （首次执行前旧 minio 需处于停止状态）。日志：docker logs simple-chat-minio
+#   Redis  不迁移：缓存/Stream 数据由后端按需重建，登录态在 MySQL auth_* 表。
+#
+# 凭据可在项目根 .env 覆盖：MYSQL_ROOT_PASSWORD、MINIO_ROOT_USER、MINIO_ROOT_PASSWORD。
+name: simple-chat
+
+services:
+  # ---------------- MySQL（独立实例，host 端口 33306，内存上限 2G） ----------------
+  mysql:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/mysql:8.0
+    container_name: simple-chat-mysql
+    restart: unless-stopped
+    mem_limit: 2048m
+    # Windows 绑定的 my.cnf 是 777，会被 MySQL 以 World-writable config file 忽略，
+    # 因此配置走启动参数（与旧共享容器 my.cnf 等价）。
+    command:
+      - "--skip-name-resolve"
+      - "--default-time-zone=+08:00"
+      - "--default-authentication-plugin=mysql_native_password"
+      - "--lower-case-table-names=1"
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_0900_ai_ci"
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-123456}
+      MYSQL_ROOT_HOST: "%"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "33306:3306"
+    volumes:
+      - "D:/docker/simple-chat/mysql/data:/var/lib/mysql"
+      - "./deploy/compose/scripts/mysql-init.sh:/docker-entrypoint-initdb.d/10-simple-chat.sh:ro"
+      - "./db:/scripts/db:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+
+  # ---------------- Redis（独立实例，host 端口 36379，无密码，内存上限 2560m） ----------------
+  redis:
+    image: swr.cn-north-4.myhuaweicloud.com/ddn-k8s/docker.io/redis:6.2.6
+    container_name: simple-chat-redis
+    restart: unless-stopped
+    mem_limit: 2560m
+    command:
+      - redis-server
+      - --bind
+      - 0.0.0.0
+      - --protected-mode
+      - "no"
+      - --appendonly
+      - "yes"
+      - --maxmemory
+      - 2gb
+      - --maxmemory-policy
+      - allkeys-lru
+      - --dir
+      - /data
+    ports:
+      - "36379:6379"
+    volumes:
+      - "D:/docker/simple-chat/redis/data:/data"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # ---------------- MinIO（独立实例，host 端口 39000 / 39001，内存上限 1G） ----------------
+  minio:
+    image: quay.io/minio/minio:latest
+    container_name: simple-chat-minio
+    restart: unless-stopped
+    mem_limit: 1024m
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-admin}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-12345678}
+    # 入口脚本先拷贝旧桶（仅在目标目录为空时），再 exec 原镜像入口启动 MinIO
+    entrypoint: ["/bin/sh", "/scripts/minio-entrypoint.sh"]
+    ports:
+      - "39000:9000"
+      - "39001:9001"
+    volumes:
+      - "D:/docker/simple-chat/minio/data:/data"
+      - "D:/docker/minio/data:/from:ro"
+      - "./deploy/compose/scripts/minio-entrypoint.sh:/scripts/minio-entrypoint.sh:ro"
