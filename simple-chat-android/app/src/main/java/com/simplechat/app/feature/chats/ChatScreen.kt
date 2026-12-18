@@ -259,30 +259,31 @@ fun ChatScreen(
 
 @Composable
 private fun ChatHeader(title: String, onBack: () -> Unit) {
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    Box(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White)
             .statusBarsPadding()
-            .height(80.dp)
-            .padding(horizontal = 24.dp),
+            .height(64.dp)
+            .padding(horizontal = 4.dp),
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = stringResource(R.string.back),
             tint = TextPrimary,
             modifier = Modifier
-                .size(24.dp)
-                .clickable(onClick = onBack),
+                .align(Alignment.CenterStart)
+                .size(40.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onBack)
+                .padding(8.dp),
         )
-        UserAvatar(
-            imageRes = AvatarCatalog.forTitle(title, isGroup = false),
-            size = 44.dp,
-            online = true,
-            modifier = Modifier.padding(start = 12.dp),
-        )
-        Column(modifier = Modifier.padding(start = 10.dp)) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .padding(horizontal = 56.dp),
+        ) {
             Text(
                 text = title,
                 color = TextPrimary,
