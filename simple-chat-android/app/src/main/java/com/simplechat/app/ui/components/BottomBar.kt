@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
+import androidx.compose.material.icons.outlined.Explore
 import androidx.compose.material.icons.outlined.PeopleOutline
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
@@ -36,6 +37,7 @@ enum class HomeTab(
 ) {
     Messages(R.string.tab_messages, Icons.Outlined.ChatBubbleOutline),
     Contacts(R.string.tab_contacts, Icons.Outlined.PeopleOutline),
+    Moments(R.string.tab_moments, Icons.Outlined.Explore),
     Settings(R.string.tab_settings, Icons.Outlined.Settings),
 }
 

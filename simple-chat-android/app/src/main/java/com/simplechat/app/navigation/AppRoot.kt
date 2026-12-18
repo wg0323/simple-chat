@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,6 +50,10 @@ import com.simplechat.app.feature.auth.RegisterRoute
 import com.simplechat.app.feature.chats.ChatRoute
 import com.simplechat.app.feature.chats.ConversationListRoute
 import com.simplechat.app.feature.contacts.ContactsRoute
+import com.simplechat.app.feature.moments.MomentsDemoStore
+import com.simplechat.app.feature.moments.MomentsRoute
+import com.simplechat.app.feature.moments.MyMomentsRoute
+import com.simplechat.app.feature.moments.PublishMomentRoute
 import com.simplechat.app.feature.profile.SettingsRoute
 import com.simplechat.app.ui.components.HomeBottomBar
 import com.simplechat.app.ui.components.StatusBarAppearance
@@ -115,6 +120,7 @@ private fun AuthNav(container: AppContainer) {
 private fun MainNav(container: AppContainer) {
     val navController = rememberNavController()
     val pendingChat by container.pendingChat.collectAsStateWithLifecycle()
+    val momentsStore = remember { MomentsDemoStore() }
 
     LaunchedEffect(pendingChat) {
         val target = pendingChat ?: return@LaunchedEffect
@@ -131,8 +137,30 @@ private fun MainNav(container: AppContainer) {
         composable("home") {
             HomeRoute(
                 container = container,
+                momentsStore = momentsStore,
                 onOpenChat = { conversationId, title, isGroup ->
                     navController.navigate("chat/$conversationId?title=${Uri.encode(title)}&group=$isGroup")
+                },
+                onOpenMyMoments = { navController.navigate("moments/mine") },
+            )
+        }
+        composable("moments/mine") {
+            MyMomentsRoute(
+                store = momentsStore,
+                onBack = { navController.popBackStack() },
+                onOpenPublish = {
+                    navController.navigate("moments/publish") {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable("moments/publish") {
+            PublishMomentRoute(
+                onBack = { navController.popBackStack() },
+                onPublish = { draft ->
+                    momentsStore.publish(draft)
+                    navController.popBackStack()
                 },
             )
         }
@@ -189,7 +217,9 @@ private fun NotificationPermissionGate() {
 @Composable
 private fun HomeRoute(
     container: AppContainer,
+    momentsStore: MomentsDemoStore,
     onOpenChat: (String, String, Boolean) -> Unit,
+    onOpenMyMoments: () -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HomeTab.Messages) }
     Scaffold(
@@ -207,7 +237,8 @@ private fun HomeRoute(
             when (selectedTab) {
                 HomeTab.Messages -> ConversationListRoute(container = container, onOpenChat = onOpenChat)
                 HomeTab.Contacts -> ContactsRoute(container = container)
-                HomeTab.Settings -> SettingsRoute(container = container)
+                HomeTab.Moments -> MomentsRoute(store = momentsStore)
+                HomeTab.Settings -> SettingsRoute(container = container, onOpenMyMoments = onOpenMyMoments)
             }
         }
     }

@@ -24,6 +24,7 @@
     <string name="settings_title">设置</string>
     <string name="tab_messages">消息</string>
     <string name="tab_contacts">通讯录</string>
+    <string name="tab_moments">朋友圈</string>
     <string name="tab_settings">设置</string>
     <string name="search">搜索</string>
     <string name="add">添加</string>
@@ -82,4 +83,37 @@
     <string name="loading">加载中</string>
     <string name="notification_channel_name">消息通知</string>
     <string name="notification_channel_desc">收到新消息时提醒</string>
+
+    <string name="moments_title">朋友圈</string>
+    <string name="my_moments_title">我的朋友圈</string>
+    <string name="settings_moments_desc">查看和发布我的动态</string>
+    <string name="moments_empty">暂无动态</string>
+    <string name="moments_empty_hint">发布第一条朋友圈，和朋友分享生活吧。</string>
+    <string name="my_moments_empty">还没有发布动态</string>
+    <string name="my_moments_empty_hint">点击右上角相机，分享你的第一条动态。</string>
+    <string name="moments_publish">发布</string>
+    <string name="moments_publish_title">发布动态</string>
+    <string name="moments_thoughts_hint">这一刻的想法...</string>
+    <string name="moments_add_image">添加图片</string>
+    <string name="moments_add_video">添加视频</string>
+    <string name="moments_media_hint">支持 1~9 张图片，或 1 个 15 秒以内的视频</string>
+    <string name="moments_text_counter">%1$d/%2$d</string>
+    <string name="moments_page_indicator">%1$d/%2$d</string>
+    <string name="moments_delete">删除</string>
+    <string name="moments_delete_moment_title">删除动态？</string>
+    <string name="moments_delete_moment_message">删除后不可恢复，确定删除这条动态吗？</string>
+    <string name="moments_delete_comment_title">删除评论？</string>
+    <string name="moments_delete_comment_message">删除后不可恢复，确定删除这条评论吗？</string>
+    <string name="moments_like">赞</string>
+    <string name="moments_comment">评论</string>
+    <string name="moments_full_text">全文</string>
+    <string name="moments_collapse_text">收起</string>
+    <string name="moments_view_all_comments">查看全部 %1$d 条评论</string>
+    <string name="moments_comments_title">评论 %1$d</string>
+    <string name="moments_no_comments">还没有评论，来说点什么吧。</string>
+    <string name="moments_comment_hint">写评论...</string>
+    <string name="moments_remove_media">移除</string>
+    <string name="moments_play_video">播放视频</string>
+    <string name="moments_pause_video">暂停</string>
+    <string name="moments_close">关闭</string>
 </resources>

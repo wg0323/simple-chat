@@ -19,6 +19,7 @@ import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
@@ -60,7 +61,7 @@ import com.simplechat.app.ui.theme.UnreadRed
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(container: AppContainer) {
+fun SettingsRoute(container: AppContainer, onOpenMyMoments: () -> Unit) {
     val session by container.sessionStore.session.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -68,6 +69,7 @@ fun SettingsRoute(container: AppContainer) {
     SettingsScreen(
         session = session,
         onLogoutClick = { showLogoutDialog = true },
+        onOpenMyMoments = onOpenMyMoments,
     )
 
     if (showLogoutDialog) {
@@ -98,6 +100,7 @@ fun SettingsRoute(container: AppContainer) {
 fun SettingsScreen(
     session: Session?,
     onLogoutClick: () -> Unit,
+    onOpenMyMoments: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarAppearance(useLightIcons = true)
@@ -116,6 +119,12 @@ fun SettingsScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 SheetHandle()
                 ProfileHeader(session)
+                SettingRow(
+                    icon = Icons.Outlined.PhotoLibrary,
+                    title = stringResource(R.string.my_moments_title),
+                    description = stringResource(R.string.settings_moments_desc),
+                    onClick = onOpenMyMoments,
+                )
                 HorizontalDivider(color = LightDivider, thickness = 1.dp)
                 SettingRow(
                     icon = Icons.Outlined.Person,
