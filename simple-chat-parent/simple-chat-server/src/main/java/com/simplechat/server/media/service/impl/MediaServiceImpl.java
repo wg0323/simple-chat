@@ -11,12 +11,19 @@ import com.simplechat.server.media.vo.MediaDownload;
 import com.simplechat.server.media.vo.MediaVO;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.jcodec.common.io.ByteBufferSeekableByteChannel;
+import org.jcodec.containers.mp4.boxes.MovieBox;
+import org.jcodec.containers.mp4.demuxer.MP4Demuxer;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import javax.imageio.ImageIO;
+import java.awt.image.BufferedImage;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.nio.ByteBuffer;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
@@ -34,9 +41,15 @@ public class MediaServiceImpl extends ServiceImpl<MediaFileMapper, MediaFile> im
 
     private static final long MAX_IMAGE_BYTES = 10L * 1024 * 1024;
     private static final long MAX_AUDIO_BYTES = 5L * 1024 * 1024;
+    private static final long MAX_VIDEO_BYTES = 50L * 1024 * 1024;
+    private static final long MAX_VIDEO_DURATION_MS = 15_000L;
+    private static final String TYPE_IMAGE = "image";
+    private static final String TYPE_VOICE = "voice";
+    private static final String TYPE_VIDEO = "video";
     private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png");
     private static final Set<String> AUDIO_TYPES =
             Set.of("audio/mp4", "audio/x-m4a", "audio/m4a", "audio/aac", "audio/mpeg");
+    private static final Set<String> VIDEO_TYPES = Set.of("video/mp4");
     private static final DateTimeFormatter DATE_PATH = DateTimeFormatter.ofPattern("yyyy/MM/dd");
 
     private final FileStorageService fileStorageService;
@@ -51,12 +64,28 @@ public class MediaServiceImpl extends ServiceImpl<MediaFileMapper, MediaFile> im
             contentType = "application/octet-stream";
         }
         String mediaType = resolveMediaType(type, contentType);
-        long maxBytes = "image".equals(mediaType) ? MAX_IMAGE_BYTES : MAX_AUDIO_BYTES;
+        long maxBytes = resolveMaxBytes(mediaType);
         if (file.getSize() > maxBytes) {
             throw new BizException(ErrorCode.FILE_TOO_LARGE);
         }
+
+        int width = 0;
+        int height = 0;
+        int durationMs = 0;
+        byte[] videoBytes = null;
+        if (TYPE_IMAGE.equals(mediaType)) {
+            int[] size = readImageSize(file);
+            width = size[0];
+            height = size[1];
+        } else if (TYPE_VIDEO.equals(mediaType)) {
+            videoBytes = readVideoBytes(file);
+            durationMs = parseVideoDurationMs(videoBytes);
+        }
+
         String objectKey = buildObjectKey(file.getOriginalFilename(), contentType);
-        try (InputStream inputStream = file.getInputStream()) {
+        try (InputStream inputStream = videoBytes != null
+                ? new ByteArrayInputStream(videoBytes)
+                : file.getInputStream()) {
             fileStorageService.putObject(objectKey, inputStream, file.getSize(), contentType);
         } catch (IOException e) {
             log.error("读取上传文件失败", e);
@@ -68,48 +97,128 @@ public class MediaServiceImpl extends ServiceImpl<MediaFileMapper, MediaFile> im
         mediaFile.setOriginalName(defaultFileName(file.getOriginalFilename()));
         mediaFile.setMimeType(contentType);
         mediaFile.setSizeBytes(file.getSize());
-        mediaFile.setDurationMs(0);
-        mediaFile.setWidth(0);
-        mediaFile.setHeight(0);
+        mediaFile.setDurationMs(durationMs);
+        mediaFile.setWidth(width);
+        mediaFile.setHeight(height);
         mediaFile.setUploaderId(uploaderId);
         save(mediaFile);
         return toVO(mediaFile);
     }
 
     @Override
-    public MediaDownload download(Long fileId) {
-        MediaFile mediaFile = getById(fileId);
+    public MediaFile requireFile(Long fileId) {
+        MediaFile mediaFile = fileId == null ? null : getById(fileId);
         if (mediaFile == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "文件不存在");
         }
-        return new MediaDownload(fileStorageService.getObject(mediaFile.getFileKey()),
-                mediaFile.getOriginalName(), mediaFile.getMimeType(), mediaFile.getSizeBytes());
+        return mediaFile;
+    }
+
+    @Override
+    public MediaDownload download(Long fileId, long offset, long length) {
+        MediaFile mediaFile = requireFile(fileId);
+        long total = mediaFile.getSizeBytes();
+        if (offset < 0 || length <= 0 || offset >= total || offset + length > total) {
+            throw new BizException(ErrorCode.PARAM_INVALID, "下载范围非法");
+        }
+        return new MediaDownload(fileStorageService.getObject(mediaFile.getFileKey(), offset, length),
+                mediaFile.getOriginalName(), mediaFile.getMimeType(), total);
+    }
+
+    @Override
+    public MediaFile requireOwned(Long fileId, Long userId) {
+        MediaFile mediaFile = fileId == null ? null : getById(fileId);
+        if (mediaFile == null || !Objects.equals(mediaFile.getUploaderId(), userId)) {
+            throw new BizException(ErrorCode.FORBIDDEN, "媒体文件不存在或不属于当前用户");
+        }
+        return mediaFile;
     }
 
     @Override
     public boolean existsOwned(Long fileId, Long userId) {
-        MediaFile mediaFile = getById(fileId);
+        MediaFile mediaFile = fileId == null ? null : getById(fileId);
         return mediaFile != null && Objects.equals(mediaFile.getUploaderId(), userId);
+    }
+
+    private long resolveMaxBytes(String mediaType) {
+        return switch (mediaType) {
+            case TYPE_IMAGE -> MAX_IMAGE_BYTES;
+            case TYPE_VOICE -> MAX_AUDIO_BYTES;
+            default -> MAX_VIDEO_BYTES;
+        };
+    }
+
+    private int[] readImageSize(MultipartFile file) {
+        try (InputStream inputStream = file.getInputStream()) {
+            BufferedImage image = ImageIO.read(inputStream);
+            if (image == null) {
+                throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED, "图片内容无法解析");
+            }
+            return new int[]{image.getWidth(), image.getHeight()};
+        } catch (IOException e) {
+            log.warn("图片解析失败 fileName={}", file.getOriginalFilename(), e);
+            throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED, "图片内容无法解析");
+        }
+    }
+
+    private byte[] readVideoBytes(MultipartFile file) {
+        try {
+            return file.getBytes();
+        } catch (IOException e) {
+            log.error("读取视频文件失败 fileName={}", file.getOriginalFilename(), e);
+            throw new BizException(ErrorCode.SYSTEM_ERROR, "视频读取失败");
+        }
+    }
+
+    private int parseVideoDurationMs(byte[] bytes) {
+        try (ByteBufferSeekableByteChannel channel =
+                     ByteBufferSeekableByteChannel.readFromByteBuffer(ByteBuffer.wrap(bytes));
+             MP4Demuxer demuxer = MP4Demuxer.createMP4Demuxer(channel)) {
+            if (demuxer.getVideoTracks().isEmpty()) {
+                throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED, "仅支持包含视频轨道的 MP4 文件");
+            }
+            MovieBox movie = demuxer.getMovie();
+            int timescale = movie.getTimescale();
+            long duration = movie.getDuration();
+            if (timescale <= 0 || duration <= 0) {
+                throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED, "视频时长无法解析");
+            }
+            long durationMs = Math.round(duration * 1000.0 / timescale);
+            if (durationMs > MAX_VIDEO_DURATION_MS) {
+                throw new BizException(ErrorCode.PARAM_INVALID, "视频时长不能超过 15 秒");
+            }
+            return (int) durationMs;
+        } catch (BizException e) {
+            throw e;
+        } catch (IOException | RuntimeException e) {
+            log.warn("MP4 解析失败 sizeBytes={}", bytes.length, e);
+            throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED, "视频文件无法解析");
+        }
     }
 
     private String resolveMediaType(String type, String contentType) {
         if (StringUtils.hasText(type)) {
-            if (!"image".equals(type) && !"voice".equals(type)) {
-                throw new BizException(ErrorCode.PARAM_INVALID, "type 仅支持 image 或 voice");
+            if (!TYPE_IMAGE.equals(type) && !TYPE_VOICE.equals(type) && !TYPE_VIDEO.equals(type)) {
+                throw new BizException(ErrorCode.PARAM_INVALID, "type 仅支持 image、voice 或 video");
             }
-            boolean matched = "image".equals(type)
-                    ? IMAGE_TYPES.contains(contentType)
-                    : AUDIO_TYPES.contains(contentType);
+            boolean matched = switch (type) {
+                case TYPE_IMAGE -> IMAGE_TYPES.contains(contentType);
+                case TYPE_VOICE -> AUDIO_TYPES.contains(contentType);
+                default -> VIDEO_TYPES.contains(contentType);
+            };
             if (!matched) {
                 throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED);
             }
             return type;
         }
         if (IMAGE_TYPES.contains(contentType)) {
-            return "image";
+            return TYPE_IMAGE;
         }
         if (AUDIO_TYPES.contains(contentType)) {
-            return "voice";
+            return TYPE_VOICE;
+        }
+        if (VIDEO_TYPES.contains(contentType)) {
+            return TYPE_VIDEO;
         }
         throw new BizException(ErrorCode.FILE_TYPE_NOT_ALLOWED);
     }
@@ -123,6 +232,7 @@ public class MediaServiceImpl extends ServiceImpl<MediaFileMapper, MediaFile> im
                 case "audio/mp4", "audio/x-m4a", "audio/m4a" -> "m4a";
                 case "audio/aac" -> "aac";
                 case "audio/mpeg" -> "mp3";
+                case "video/mp4" -> "mp4";
                 default -> "bin";
             };
         }

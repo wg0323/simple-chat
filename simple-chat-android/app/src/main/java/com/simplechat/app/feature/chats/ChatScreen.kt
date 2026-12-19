@@ -39,9 +39,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -109,6 +106,7 @@ import com.simplechat.app.AppContainer
 import com.simplechat.app.R
 import com.simplechat.app.data.media.TakePictureWithGrant
 import com.simplechat.app.ui.components.AvatarCatalog
+import com.simplechat.app.ui.components.EmojiPicker
 import com.simplechat.app.ui.components.StatusBarAppearance
 import com.simplechat.app.ui.components.UserAvatar
 import com.simplechat.app.ui.theme.BubbleIn
@@ -979,7 +977,7 @@ private fun ChatInputBar(
             )
         }
         AnimatedVisibility(visible = panel == InputPanel.Emoji) {
-            EmojiPanel(onEmoji = insertEmoji)
+            EmojiPicker(onEmoji = insertEmoji)
         }
         AnimatedVisibility(visible = panel == InputPanel.Plus) {
             AttachmentPanel(onGallery = openGallery, onCamera = openCamera)
@@ -1155,36 +1153,6 @@ private fun HoldToTalkButton(
 }
 
 @Composable
-private fun EmojiPanel(onEmoji: (String) -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(SurfaceGray),
-    ) {
-        HorizontalDivider(color = LightDivider, thickness = 1.dp)
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(EMOJI_COLUMNS),
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(200.dp)
-                .padding(horizontal = 12.dp),
-            contentPadding = PaddingValues(vertical = 8.dp),
-        ) {
-            items(EMOJIS.size, key = { it }) { index ->
-                Box(
-                    modifier = Modifier
-                        .aspectRatio(1f)
-                        .clickable { onEmoji(EMOJIS[index]) },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(text = EMOJIS[index], fontSize = 22.sp)
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun AttachmentPanel(onGallery: () -> Unit, onCamera: () -> Unit) {
     Column(
         modifier = Modifier
@@ -1334,7 +1302,6 @@ private fun formatElapsed(elapsedMs: Long): String {
 
 private const val DEFAULT_ASPECT_RATIO = 4f / 3f
 private const val MAX_IMAGES = 9
-private const val EMOJI_COLUMNS = 8
 private const val CANCEL_DRAG_PX = 80f
 private const val VOICE_MIN_WIDTH_DP = 68f
 private const val VOICE_WIDTH_PER_SECOND_DP = 2.4f
@@ -1344,15 +1311,3 @@ private const val VOICE_MAX_SCALE_SECONDS = 60
 private enum class InputMode { Text, Voice }
 
 private enum class InputPanel { None, Emoji, Plus }
-
-private val EMOJIS = listOf(
-    "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣",
-    "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰",
-    "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜",
-    "🤪", "🤨", "🧐", "🤓", "😎", "🥳", "😏", "😒",
-    "😞", "😔", "😟", "😕", "🙁", "😣", "😖", "😫",
-    "😩", "🥺", "😢", "😭", "😤", "😠", "😡", "🤬",
-    "👍", "👎", "👏", "🙏", "💪", "👌", "✌️", "🤞",
-    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
-    "🎉", "🎊", "🔥", "✨", "⭐", "🌹", "☀️", "🌙",
-)

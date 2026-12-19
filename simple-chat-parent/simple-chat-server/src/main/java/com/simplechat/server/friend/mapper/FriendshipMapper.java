@@ -5,8 +5,10 @@ import com.simplechat.server.friend.entity.Friendship;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
+import org.apache.ibatis.annotations.Select;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 /**
  * 好友关系 Mapper。
@@ -19,4 +21,7 @@ public interface FriendshipMapper extends BaseMapper<Friendship> {
     int insertIgnore(@Param("id") Long id, @Param("userId") Long userId,
                      @Param("friendId") Long friendId, @Param("remark") String remark,
                      @Param("now") LocalDateTime now);
+
+    @Select("SELECT friend_id FROM im_friendship WHERE user_id = #{userId}")
+    List<Long> selectFriendIds(@Param("userId") Long userId);
 }

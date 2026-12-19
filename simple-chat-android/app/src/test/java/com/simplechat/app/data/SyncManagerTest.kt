@@ -8,6 +8,10 @@ import com.simplechat.app.data.model.LoginRequest
 import com.simplechat.app.data.model.LoginResponse
 import com.simplechat.app.data.model.MediaDto
 import com.simplechat.app.data.model.MessageDto
+import com.simplechat.app.data.model.MomentCommentDto
+import com.simplechat.app.data.model.MomentDto
+import com.simplechat.app.data.model.MomentLikeDto
+import com.simplechat.app.data.model.MomentPageDto
 import com.simplechat.app.data.model.RefreshRequest
 import com.simplechat.app.data.model.RegisterRequest
 import com.simplechat.app.data.model.UserDto
@@ -212,5 +216,38 @@ class SyncManagerTest {
             type: String,
             file: MultipartBody.Part,
         ): ApiEnvelope<MediaDto> = error("unused")
+
+        override suspend fun momentsFeed(beforeId: String?, limit: Int): ApiEnvelope<MomentPageDto> =
+            error("unused")
+
+        override suspend fun myMoments(beforeId: String?, limit: Int): ApiEnvelope<MomentPageDto> =
+            error("unused")
+
+        override suspend fun createMoment(
+            idempotencyKey: String,
+            contentDigest: String,
+            body: RequestBody,
+        ): ApiEnvelope<MomentDto> = error("unused")
+
+        override suspend fun deleteMoment(id: String): ApiEnvelope<Any> = error("unused")
+
+        override suspend fun likeMoment(idempotencyKey: String, id: String): ApiEnvelope<MomentLikeDto> =
+            error("unused")
+
+        override suspend fun unlikeMoment(id: String): ApiEnvelope<MomentLikeDto> = error("unused")
+
+        override suspend fun momentComments(
+            id: String,
+            limit: Int,
+        ): ApiEnvelope<List<MomentCommentDto>> = error("unused")
+
+        override suspend fun createMomentComment(
+            idempotencyKey: String,
+            contentDigest: String,
+            id: String,
+            body: RequestBody,
+        ): ApiEnvelope<MomentCommentDto> = error("unused")
+
+        override suspend fun deleteMomentComment(id: String): ApiEnvelope<Any> = error("unused")
     }
 }

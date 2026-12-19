@@ -18,6 +18,8 @@
 
 `simple-chat` 同时提供 Spring Boot 服务端和 Kotlin + Compose 客户端。M1–M5 已完成账号认证、媒体上传、好友与群聊、会话与消息、未读与增量同步、Netty WebSocket + Redis Streams 跨节点投递，以及 Android 端图片/语音/图文混合/Emoji/本地通知。Android 端接入登录、会话列表、联系人、单聊/群聊文本与富媒体消息、实时收发和断线重连。
 
+M6 之前已插入并落地**朋友圈（Moments）**模块：好友可见动态流、我的朋友圈入口与发布（1~9 张图片或 15 秒内 MP4 视频）、点赞与平铺评论、Media3 全屏视频播放，设计见 [docs/moments-design.md](docs/moments-design.md)。
+
 容量模型、Redis Streams 投递与扩容方案见 [docs/design.md](docs/design.md)。
 
 ### 核心功能
@@ -42,18 +44,25 @@
 - √ Android 图文混合与 Unicode Emoji 面板（按光标位置插入）
 - √ Android 本地通知：Android 13+ 运行时权限、非当前会话提醒、点击进入会话
 - Android 端通知的后台送达受系统网络/进程策略限制，生产需接厂商推送（见常见问题）
+- √ 朋友圈后端（moment 业务域）：发布（文字 0~1500 字、1~9 图或 1 视频）、好友 Feed/我的朋友圈游标分页、删除、点赞/取消点赞、平铺评论/删除评论；可见性服务端校验、计数原子增减、发布/点赞/评论幂等
+- √ 媒体：支持 `video/mp4`（JCodec 校验 ≤15 秒、≤50MB）、图片宽高落库、`/api/media/{id}` Range 分段读取（206）；Servlet multipart 60MB/64MB、Nginx `client_max_body_size 64m`
+- √ Android 朋友圈：底部第 4 个 Tab、设置页「我的朋友圈」入口、图文/视频发布（上传进度与失败重试、已传文件不重传）、点赞乐观更新、共享 Emoji 评论弹层、图片/视频全屏预览与 Media3 播放
 - 群聊创建与群信息页、个人资料编辑（Android 端，规划中，M6）
 - 压测与扩容演练（规划中，M6）
 
 ## 界面预览
 
-以下截图覆盖会话列表、单聊和群聊。
+以下截图覆盖首页会话列表、通讯录、朋友圈、设置、单聊和群聊。
 
 ### Android 客户端
 
-| 会话列表 | 单聊 | 群聊 |
+| 首页 | 通讯录 | 朋友圈 |
 | ---- | ---- | ---- |
-| <img src="assets/app-home.png" width="240" alt="会话列表：搜索入口、会话未读与最后一条消息、底部三个 Tab" /> | <img src="assets/app-chat.png" width="240" alt="单聊：在线状态、日期分隔、左右气泡与输入栏" /> | <img src="assets/app-chat-group.png" width="240" alt="群聊：群名、发送者昵称与头像、群系统消息" /> |
+| <img src="assets/app-home.png" width="240" alt="首页：会话列表、会话未读与最后一条消息、底部四个 Tab" /> | <img src="assets/app-contacts.png" width="240" alt="通讯录：我的联系人与好友列表" /> | <img src="assets/app-moments.png" width="240" alt="朋友圈：好友动态流、图文与视频卡片、点赞评论入口" /> |
+
+| 设置 | 单聊 | 群聊 |
+| ---- | ---- | ---- |
+| <img src="assets/app-settings.png" width="240" alt="设置：个人资料、我的朋友圈入口、设置项与退出登录" /> | <img src="assets/app-chat.png" width="240" alt="单聊：在线状态、日期分隔、左右气泡与输入栏" /> | <img src="assets/app-chat-group.png" width="240" alt="群聊：群名、发送者昵称与头像、群系统消息" /> |
 
 ## 技术栈
 
@@ -82,12 +91,12 @@ simple-chat/
 │   ├── pom.xml                  # 父 POM：版本管理、编译参数、测试开关
 │   ├── simple-chat-common/      # 响应体、错误码、业务异常、对象转换工具
 │   ├── simple-chat-framework/   # 安全兜底链、幂等、MyBatis-Plus、MinIO、全局异常
-│   └── simple-chat-server/      # 启动类与 auth/user/friend/group/chat/media 业务模块
+│   └── simple-chat-server/      # 启动类与 auth/user/friend/group/chat/media/moment 业务模块
 │       └── src/main/resources/  # application.yml、logback-spring.xml
 ├── simple-chat-android/         # Kotlin + Compose 客户端
 │   ├── app/src/main/java/com/simplechat/app/
 │   │   ├── data/                # Retrofit、DataStore、WS 客户端、仓库、媒体压缩/上传/播放
-│   │   ├── feature/             # auth / chats / contacts / profile
+│   │   ├── feature/             # auth / chats / contacts / profile / moments
 │   │   ├── navigation/          # AppRoot、登录与主界面导航、通知深链参数
 │   │   ├── notification/        # 本地通知与通知渠道
 │   │   └── ui/                  # theme 与通用组件
@@ -131,9 +140,12 @@ docker compose up -d
 # 2. 查看状态：simple-chat-mysql、simple-chat-redis 为 healthy，simple-chat-minio 为 running
 docker compose ps
 
-# 3. 首次启动自动初始化 simple_chat 库（数据目录为空时执行 db/schema.sql、db/auth.sql、db/seed.sql；
+# 3. 首次启动自动初始化 simple_chat 库（数据目录为空时执行 db/schema.sql、db/auth.sql、db/seed.sql、db/moments.sql；
 #    旧共享 mysql-8.0 正在运行且已有 simple_chat 时优先迁移；已有数据目录不会重复执行）
 docker logs simple-chat-mysql
+
+# 3.1 已有数据目录的环境需手工执行朋友圈建表脚本（可重复执行，不引入 Flyway）
+docker exec -i simple-chat-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/moments.sql
 
 # 4. 打包后端，产物在 simple-chat-parent/simple-chat-server/target/
 cd simple-chat-parent
@@ -230,6 +242,7 @@ java -Dfile.encoding=UTF-8 -jar simple-chat-parent/simple-chat-server/target/sim
 - 旧 JWT 与新 access token 的签名密钥、claims 都不同，升级后旧 token 全部失效，客户端需要重新登录。
 - 多实例部署时必须为每个实例注入唯一的 `AUTH_WORKER_ID` / `AUTH_DATACENTER_ID`（0~31），否则 `auth_refresh_token`/`auth_audit_log` 的雪花主键会冲突。
 - `deploy/nginx.conf` 是 3 实例生产配置，upstream 中的 `app1`/`app2`/`app3` 按实际主机名修改。
+- 朋友圈视频/大图上传依赖 `deploy/nginx.conf` 的 `client_max_body_size 64m` 与 `/api/media/` 的 `proxy_buffering off`；Spring 侧 `spring.servlet.multipart` 为单文件 60MB、单请求 64MB。Nginx 默认 1MB 会直接返回 413。
 
 ### 多实例部署
 

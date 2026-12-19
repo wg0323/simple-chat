@@ -68,7 +68,7 @@ fun DarkTopBar(
             .fillMaxWidth()
             .statusBarsPadding()
             .height(72.dp)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 12.dp),
     ) {
         Row(
             modifier = Modifier.align(Alignment.CenterStart),
@@ -107,7 +107,7 @@ fun DarkBackHeader(
             .statusBarsPadding()
             .height(64.dp)
             .clickable(onClick = onBack)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 12.dp),
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,

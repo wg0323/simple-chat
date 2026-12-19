@@ -36,7 +36,6 @@ import com.simplechat.app.data.model.FriendDto
 import com.simplechat.app.ui.components.AvatarCatalog
 import com.simplechat.app.ui.components.CircleIconButton
 import com.simplechat.app.ui.components.DarkTopBar
-import com.simplechat.app.ui.components.SheetHandle
 import com.simplechat.app.ui.components.StatusBarAppearance
 import com.simplechat.app.ui.components.UserAvatar
 import com.simplechat.app.ui.theme.Ink
@@ -87,7 +86,6 @@ fun ContactsScreen(
                 .weight(1f),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                SheetHandle()
                 Box(modifier = Modifier.weight(1f)) {
                     when (state) {
                         ContactsUiState.Loading -> Box(
@@ -123,7 +121,7 @@ fun ContactsScreen(
                                         color = TextPrimary,
                                         fontSize = 16.sp,
                                         fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.padding(start = 24.dp, top = 12.dp, bottom = 8.dp),
+                                        modifier = Modifier.padding(start = 12.dp, top = 12.dp, bottom = 8.dp),
                                     )
                                 }
                                 if (state.friends.isEmpty()) {
@@ -132,7 +130,7 @@ fun ContactsScreen(
                                             text = stringResource(R.string.no_friends),
                                             color = TextSecondary,
                                             fontSize = 12.sp,
-                                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
+                                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 16.dp),
                                         )
                                     }
                                 } else {
@@ -143,7 +141,7 @@ fun ContactsScreen(
                                                 color = TextPrimary,
                                                 fontSize = 16.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                modifier = Modifier.padding(start = 24.dp, top = 20.dp, bottom = 6.dp),
+                                                modifier = Modifier.padding(start = 12.dp, top = 20.dp, bottom = 6.dp),
                                             )
                                         }
                                         items(
@@ -171,7 +169,7 @@ private fun FriendRow(friend: FriendDto) {
         modifier = Modifier
             .fillMaxWidth()
             .height(72.dp)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 12.dp),
     ) {
         UserAvatar(
             imageRes = AvatarCatalog.forTitle(name, isGroup = false),

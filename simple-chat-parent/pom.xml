@@ -36,6 +36,7 @@
         <redisson.version>3.52.0</redisson.version>
         <knife4j.version>5.9.2</knife4j.version>
         <auth-starter.version>1.1.1</auth-starter.version>
+        <jcodec.version>0.2.5</jcodec.version>
     </properties>
 
     <dependencyManagement>
@@ -104,6 +105,11 @@
                 <groupId>com.example.auth</groupId>
                 <artifactId>auth-core</artifactId>
                 <version>${auth-starter.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>org.jcodec</groupId>
+                <artifactId>jcodec</artifactId>
+                <version>${jcodec.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

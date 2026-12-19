@@ -57,14 +57,18 @@ public class MinioFileStorageService implements FileStorageService {
     }
 
     @Override
-    public InputStream getObject(String objectKey) {
+    public InputStream getObject(String objectKey, long offset, long length) {
         try {
-            return minioClient.getObject(GetObjectArgs.builder()
+            GetObjectArgs.Builder builder = GetObjectArgs.builder()
                     .bucket(minioProperties.getBucket())
                     .object(objectKey)
-                    .build());
+                    .offset(offset);
+            if (length >= 0) {
+                builder.length(length);
+            }
+            return minioClient.getObject(builder.build());
         } catch (Exception e) {
-            log.error("对象读取失败 key={}", objectKey, e);
+            log.error("对象读取失败 key={} offset={} length={}", objectKey, offset, length, e);
             throw new BizException(ErrorCode.NOT_FOUND, "文件不存在");
         }
     }

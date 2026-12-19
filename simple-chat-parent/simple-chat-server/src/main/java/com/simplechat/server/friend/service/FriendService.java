@@ -24,5 +24,7 @@ public interface FriendService {
 
     List<FriendVO> listFriends(Long userId);
 
+    List<Long> listFriendIds(Long userId);
+
     boolean areFriends(Long userId, Long otherUserId);
 }

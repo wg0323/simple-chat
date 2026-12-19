@@ -38,7 +38,6 @@ import com.simplechat.app.R
 import com.simplechat.app.ui.components.AvatarCatalog
 import com.simplechat.app.ui.components.CircleIconButton
 import com.simplechat.app.ui.components.DarkTopBar
-import com.simplechat.app.ui.components.SheetHandle
 import com.simplechat.app.ui.components.StatusBarAppearance
 import com.simplechat.app.ui.components.UserAvatar
 import com.simplechat.app.ui.theme.Ink
@@ -96,7 +95,6 @@ fun ConversationListScreen(
                 .weight(1f),
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                SheetHandle()
                 Box(modifier = Modifier.weight(1f)) {
                     when (state) {
                         ConversationListUiState.Loading -> CenterMessage {
@@ -141,21 +139,21 @@ private fun ConversationRow(item: ConversationItemUi, onClick: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .height(82.dp)
+            .height(68.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 12.dp),
     ) {
-        UserAvatar(imageRes = item.avatarRes, size = 52.dp, online = item.online)
+        UserAvatar(imageRes = item.avatarRes, size = 46.dp, online = item.online)
         Column(
             modifier = Modifier
                 .weight(1f)
-                .padding(start = 12.dp),
+                .padding(start = 10.dp),
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     text = item.title,
                     color = TextPrimary,
-                    fontSize = 20.sp,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -164,18 +162,18 @@ private fun ConversationRow(item: ConversationItemUi, onClick: () -> Unit) {
                 Text(
                     text = item.timeLabel,
                     color = TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                modifier = Modifier.padding(top = 4.dp),
+                modifier = Modifier.padding(top = 2.dp),
             ) {
                 Text(
                     text = previewText(item.preview),
                     color = TextSecondary,
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f),
@@ -184,14 +182,14 @@ private fun ConversationRow(item: ConversationItemUi, onClick: () -> Unit) {
                     Box(
                         modifier = Modifier
                             .padding(start = 8.dp)
-                            .size(22.dp)
+                            .size(20.dp)
                             .background(UnreadRed, CircleShape),
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
                             text = if (item.unread > 99) "99+" else item.unread.toString(),
                             color = Color.White,
-                            fontSize = if (item.unread > 99) 9.sp else 12.sp,
+                            fontSize = if (item.unread > 99) 8.sp else 11.sp,
                             fontWeight = FontWeight.Medium,
                         )
                     }

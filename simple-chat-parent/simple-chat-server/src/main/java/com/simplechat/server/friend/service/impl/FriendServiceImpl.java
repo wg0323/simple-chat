@@ -172,6 +172,11 @@ public class FriendServiceImpl implements FriendService {
     }
 
     @Override
+    public List<Long> listFriendIds(Long userId) {
+        return friendshipMapper.selectFriendIds(userId);
+    }
+
+    @Override
     public boolean areFriends(Long userId, Long otherUserId) {
         if (userId == null || otherUserId == null) {
             return false;

@@ -112,3 +112,65 @@ data class FriendDto(
     val signature: String? = null,
     val remark: String? = null,
 )
+
+data class MomentMediaDto(
+    val mediaId: String? = null,
+    val type: Int = 1,
+    val posterFileId: String? = null,
+    val width: Int? = null,
+    val height: Int? = null,
+    val durationMs: Int? = null,
+)
+
+data class MomentCommentDto(
+    val id: String? = null,
+    val momentId: String? = null,
+    val userId: String? = null,
+    val authorNickname: String? = null,
+    val authorAvatarFileId: String? = null,
+    val content: String? = null,
+    val mine: Boolean = false,
+    val createTime: String? = null,
+)
+
+data class MomentDto(
+    val id: String? = null,
+    val userId: String? = null,
+    val authorNickname: String? = null,
+    val authorAvatarFileId: String? = null,
+    val content: String? = null,
+    val mediaType: Int = 0,
+    val mediaCount: Int = 0,
+    val media: List<MomentMediaDto>? = null,
+    val likeCount: Int = 0,
+    val commentCount: Int = 0,
+    val liked: Boolean = false,
+    val mine: Boolean = false,
+    val comments: List<MomentCommentDto>? = null,
+    val createTime: String? = null,
+)
+
+data class MomentPageDto(
+    val items: List<MomentDto>? = null,
+    val hasMore: Boolean = false,
+    val nextCursor: String? = null,
+)
+
+data class MomentLikeDto(
+    val momentId: String? = null,
+    val likeCount: Int = 0,
+    val liked: Boolean = false,
+)
+
+data class MomentMediaRequest(
+    val fileId: String,
+    val type: String,
+    val posterFileId: String? = null,
+)
+
+data class CreateMomentBody(
+    val content: String,
+    val media: List<MomentMediaRequest>,
+)
+
+data class CreateCommentBody(val content: String)

@@ -2,6 +2,7 @@ package com.simplechat.app.feature.profile
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -11,7 +12,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
@@ -48,12 +51,12 @@ import com.simplechat.app.R
 import com.simplechat.app.data.Session
 import com.simplechat.app.ui.components.AvatarCatalog
 import com.simplechat.app.ui.components.DarkTopBar
-import com.simplechat.app.ui.components.SheetHandle
 import com.simplechat.app.ui.components.StatusBarAppearance
 import com.simplechat.app.ui.components.UserAvatar
 import com.simplechat.app.ui.theme.IconCircle
 import com.simplechat.app.ui.theme.Ink
 import com.simplechat.app.ui.theme.LightDivider
+import com.simplechat.app.ui.theme.SurfaceGray
 import com.simplechat.app.ui.theme.Teal
 import com.simplechat.app.ui.theme.TextPrimary
 import com.simplechat.app.ui.theme.TextSecondary
@@ -111,74 +114,83 @@ fun SettingsScreen(
     ) {
         DarkTopBar(title = stringResource(R.string.settings_title))
         Surface(
-            color = Color.White,
+            color = SurfaceGray,
             modifier = Modifier
                 .fillMaxWidth()
                 .weight(1f),
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                SheetHandle()
-                ProfileHeader(session)
-                SettingRow(
-                    icon = Icons.Outlined.PhotoLibrary,
-                    title = stringResource(R.string.my_moments_title),
-                    description = stringResource(R.string.settings_moments_desc),
-                    onClick = onOpenMyMoments,
-                )
-                HorizontalDivider(color = LightDivider, thickness = 1.dp)
-                SettingRow(
-                    icon = Icons.Outlined.Person,
-                    title = stringResource(R.string.settings_account),
-                    description = stringResource(R.string.settings_account_desc),
-                    onClick = {},
-                )
-                SettingRow(
-                    icon = Icons.Outlined.ChatBubbleOutline,
-                    title = stringResource(R.string.settings_chat),
-                    description = stringResource(R.string.settings_chat_desc),
-                    onClick = {},
-                )
-                SettingRow(
-                    icon = Icons.Outlined.Notifications,
-                    title = stringResource(R.string.notifications),
-                    description = stringResource(R.string.settings_notifications_desc),
-                    onClick = {},
-                )
-                SettingRow(
-                    icon = Icons.Outlined.HelpOutline,
-                    title = stringResource(R.string.settings_help),
-                    description = stringResource(R.string.settings_help_desc),
-                    onClick = {},
-                )
-                SettingRow(
-                    icon = Icons.Outlined.Storage,
-                    title = stringResource(R.string.settings_storage),
-                    description = stringResource(R.string.settings_storage_desc),
-                    onClick = {},
-                )
-                SettingRow(
-                    icon = Icons.Outlined.PersonAdd,
-                    title = stringResource(R.string.settings_invite),
-                    description = null,
-                    onClick = {},
-                )
-                Spacer(Modifier.height(8.dp))
-                HorizontalDivider(color = LightDivider, thickness = 1.dp)
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(Color.White),
+                ) {
+                    ProfileHeader(session)
+                    SettingRow(
+                        icon = Icons.Outlined.PhotoLibrary,
+                        title = stringResource(R.string.my_moments_title),
+                        description = stringResource(R.string.settings_moments_desc),
+                        onClick = onOpenMyMoments,
+                    )
+                    HorizontalDivider(color = LightDivider, thickness = 1.dp)
+                    SettingRow(
+                        icon = Icons.Outlined.Person,
+                        title = stringResource(R.string.settings_account),
+                        description = stringResource(R.string.settings_account_desc),
+                        onClick = {},
+                    )
+                    SettingRow(
+                        icon = Icons.Outlined.ChatBubbleOutline,
+                        title = stringResource(R.string.settings_chat),
+                        description = stringResource(R.string.settings_chat_desc),
+                        onClick = {},
+                    )
+                    SettingRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = stringResource(R.string.notifications),
+                        description = stringResource(R.string.settings_notifications_desc),
+                        onClick = {},
+                    )
+                    SettingRow(
+                        icon = Icons.Outlined.HelpOutline,
+                        title = stringResource(R.string.settings_help),
+                        description = stringResource(R.string.settings_help_desc),
+                        onClick = {},
+                    )
+                    SettingRow(
+                        icon = Icons.Outlined.Storage,
+                        title = stringResource(R.string.settings_storage),
+                        description = stringResource(R.string.settings_storage_desc),
+                        onClick = {},
+                    )
+                    SettingRow(
+                        icon = Icons.Outlined.PersonAdd,
+                        title = stringResource(R.string.settings_invite),
+                        description = null,
+                        onClick = {},
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color.White)
                         .height(56.dp)
-                        .clickable(onClick = onLogoutClick)
-                        .padding(horizontal = 24.dp),
+                        .clickable(onClick = onLogoutClick),
                 ) {
                     Text(
                         text = stringResource(R.string.logout),
-                        color = UnreadRed,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.Medium,
+                        color = TextPrimary,
+                        fontSize = 16.sp,
                     )
                 }
+                Spacer(Modifier.height(12.dp))
             }
         }
     }
@@ -190,7 +202,7 @@ private fun ProfileHeader(session: Session?) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 12.dp),
     ) {
         UserAvatar(imageRes = AvatarCatalog.self, size = 60.dp)
         Column(
@@ -233,7 +245,7 @@ private fun SettingRow(
             .fillMaxWidth()
             .height(74.dp)
             .clickable(onClick = onClick)
-            .padding(horizontal = 24.dp),
+            .padding(horizontal = 12.dp),
     ) {
         Box(
             modifier = Modifier

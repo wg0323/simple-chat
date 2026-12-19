@@ -6,7 +6,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -15,9 +14,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -26,11 +22,13 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.EmojiEmotions
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -51,6 +49,8 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.simplechat.app.R
+import com.simplechat.app.ui.components.EmojiPicker
+import com.simplechat.app.ui.components.AvatarCatalog
 import com.simplechat.app.ui.components.SheetHandle
 import com.simplechat.app.ui.components.UserAvatar
 import com.simplechat.app.ui.theme.Divider
@@ -65,15 +65,18 @@ import com.simplechat.app.ui.theme.TextSecondary
 @Composable
 fun MomentCommentsSheet(
     moment: MomentUi,
+    state: CommentsUiState.Open,
     onDismiss: () -> Unit,
     onSend: (String) -> Unit,
+    onRetry: () -> Unit,
     onRequestDeleteComment: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val focusManager = LocalFocusManager.current
     var input by rememberSaveable { mutableStateOf("") }
     var emojiVisible by rememberSaveable { mutableStateOf(false) }
-    val canSend = input.isNotBlank()
+    val canSend = input.isNotBlank() && !state.sending && !state.loading
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -81,6 +84,7 @@ fun MomentCommentsSheet(
         containerColor = Color.White,
         shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
         dragHandle = { SheetHandle() },
+        modifier = modifier,
     ) {
         Column(
             modifier = Modifier
@@ -89,7 +93,7 @@ fun MomentCommentsSheet(
                 .imePadding(),
         ) {
             Text(
-                text = stringResource(R.string.moments_comments_title, moment.comments.size),
+                text = stringResource(R.string.moments_comments_title, moment.commentCount),
                 color = TextPrimary,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,
@@ -99,41 +103,61 @@ fun MomentCommentsSheet(
                     .padding(bottom = 10.dp),
             )
             HorizontalDivider(color = LightDivider, thickness = 1.dp)
-            if (moment.comments.isEmpty()) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 28.dp),
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 120.dp, max = 320.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                when {
+                    state.loading -> CircularProgressIndicator(color = Teal, strokeWidth = 2.dp)
+
+                    state.error != null -> Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        modifier = Modifier.padding(vertical = 24.dp),
+                    ) {
+                        Text(
+                            text = state.error.ifBlank { stringResource(R.string.moments_comments_load_failed) },
+                            color = TextSecondary,
+                            fontSize = 13.sp,
+                        )
+                        TextButton(onClick = onRetry) {
+                            Text(text = stringResource(R.string.retry), color = Teal)
+                        }
+                    }
+
+                    state.comments.isEmpty() -> Text(
                         text = stringResource(R.string.moments_no_comments),
                         color = TextSecondary,
                         fontSize = 13.sp,
                     )
-                }
-            } else {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 300.dp)
-                        .verticalScroll(rememberScrollState())
-                        .padding(vertical = 6.dp),
-                ) {
-                    moment.comments.forEach { comment ->
-                        CommentRow(
-                            comment = comment,
-                            onRequestDelete = {
-                                if (comment.mine) {
-                                    onRequestDeleteComment(comment.id)
-                                }
-                            },
-                        )
+
+                    else -> Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 320.dp)
+                            .verticalScroll(rememberScrollState())
+                            .padding(vertical = 6.dp),
+                    ) {
+                        state.comments.forEach { comment ->
+                            CommentRow(
+                                comment = comment,
+                                onRequestDelete = {
+                                    if (comment.mine) {
+                                        onRequestDeleteComment(comment.id)
+                                    }
+                                },
+                            )
+                        }
                     }
                 }
             }
             HorizontalDivider(color = LightDivider, thickness = 1.dp)
-            Column(modifier = Modifier.fillMaxWidth().background(SurfaceGray)) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(SurfaceGray),
+            ) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
@@ -197,9 +221,10 @@ fun MomentCommentsSheet(
                             .clip(CircleShape)
                             .background(if (canSend) Teal else Divider)
                             .clickable(enabled = canSend) {
-                                onSend(input)
+                                val content = input
                                 input = ""
                                 emojiVisible = false
+                                onSend(content)
                             },
                         contentAlignment = Alignment.Center,
                     ) {
@@ -212,32 +237,12 @@ fun MomentCommentsSheet(
                     }
                 }
                 if (emojiVisible) {
-                    LazyVerticalGrid(
-                        columns = GridCells.Fixed(EMOJI_COLUMNS),
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(190.dp),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                    ) {
-                        itemsIndexed(
-                            items = COMMENT_EMOJIS,
-                            key = { index, emoji -> "$index-$emoji" },
-                        ) { _, emoji ->
-                            Box(
-                                modifier = Modifier
-                                    .height(42.dp)
-                                    .clickable {
-                                        input = limitCodePoints(
-                                            input + emoji,
-                                            MOMENT_COMMENT_MAX_CODE_POINTS,
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(text = emoji, fontSize = 22.sp)
-                            }
-                        }
-                    }
+                    EmojiPicker(
+                        onEmoji = { emoji ->
+                            input = limitCodePoints(input + emoji, MOMENT_COMMENT_MAX_CODE_POINTS)
+                        },
+                        height = 190.dp,
+                    )
                 }
             }
         }
@@ -258,16 +263,23 @@ private fun CommentRow(
                 onClick = {},
                 onLongClick = if (comment.mine) onRequestDelete else null,
             )
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
-        UserAvatar(imageRes = comment.authorAvatarRes, size = 32.dp)
+        UserAvatar(
+            imageRes = if (comment.mine) {
+                AvatarCatalog.self
+            } else {
+                AvatarCatalog.forTitle(comment.authorName, isGroup = false)
+            },
+            size = 32.dp,
+        )
         Column(
             modifier = Modifier
                 .padding(start = 10.dp)
                 .weight(1f),
         ) {
             Text(
-                text = comment.author,
+                text = comment.authorName,
                 color = TealDark,
                 fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
@@ -282,17 +294,3 @@ private fun CommentRow(
         }
     }
 }
-
-private const val EMOJI_COLUMNS = 8
-
-private val COMMENT_EMOJIS = listOf(
-    "😀", "😃", "😄", "😁", "😆", "😅", "😂", "🤣",
-    "😊", "😇", "🙂", "🙃", "😉", "😌", "😍", "🥰",
-    "😘", "😗", "😙", "😚", "😋", "😛", "😝", "😜",
-    "🤪", "🤨", "🧐", "🤓", "😎", "🥳", "😏", "😒",
-    "😞", "😔", "😟", "😕", "🙁", "😣", "😖", "😫",
-    "😩", "🥺", "😢", "😭", "😤", "😠", "😡", "🤬",
-    "👍", "👎", "👏", "🙏", "💪", "👌", "✌️", "🤞",
-    "❤️", "🧡", "💛", "💚", "💙", "💜", "🖤", "🤍",
-    "🎉", "🎊", "🔥", "✨", "⭐", "🌹", "☀️", "🌙",
-)

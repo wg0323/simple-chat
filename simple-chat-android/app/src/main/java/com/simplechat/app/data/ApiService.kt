@@ -4,6 +4,10 @@ import com.simplechat.app.data.model.ApiEnvelope
 import com.simplechat.app.data.model.ConversationDto
 import com.simplechat.app.data.model.FriendDto
 import com.simplechat.app.data.model.LoginRequest
+import com.simplechat.app.data.model.MomentCommentDto
+import com.simplechat.app.data.model.MomentDto
+import com.simplechat.app.data.model.MomentLikeDto
+import com.simplechat.app.data.model.MomentPageDto
 import com.simplechat.app.data.model.LoginResponse
 import com.simplechat.app.data.model.MediaDto
 import com.simplechat.app.data.model.MessageDto
@@ -14,6 +18,7 @@ import com.simplechat.app.data.model.UserDto
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
 import retrofit2.http.Body
+import retrofit2.http.DELETE
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.Multipart
@@ -73,6 +78,54 @@ interface ApiService {
         @Query("type") type: String,
         @Part file: MultipartBody.Part,
     ): ApiEnvelope<MediaDto>
+
+    @GET("api/moments")
+    suspend fun momentsFeed(
+        @Query("beforeId") beforeId: String?,
+        @Query("limit") limit: Int,
+    ): ApiEnvelope<MomentPageDto>
+
+    @GET("api/moments/mine")
+    suspend fun myMoments(
+        @Query("beforeId") beforeId: String?,
+        @Query("limit") limit: Int,
+    ): ApiEnvelope<MomentPageDto>
+
+    @POST("api/moments")
+    suspend fun createMoment(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Header("Content-Digest") contentDigest: String,
+        @Body body: RequestBody,
+    ): ApiEnvelope<MomentDto>
+
+    @DELETE("api/moments/{id}")
+    suspend fun deleteMoment(@Path("id") id: String): ApiEnvelope<Any>
+
+    @POST("api/moments/{id}/like")
+    suspend fun likeMoment(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<MomentLikeDto>
+
+    @DELETE("api/moments/{id}/like")
+    suspend fun unlikeMoment(@Path("id") id: String): ApiEnvelope<MomentLikeDto>
+
+    @GET("api/moments/{id}/comments")
+    suspend fun momentComments(
+        @Path("id") id: String,
+        @Query("limit") limit: Int,
+    ): ApiEnvelope<List<MomentCommentDto>>
+
+    @POST("api/moments/{id}/comments")
+    suspend fun createMomentComment(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Header("Content-Digest") contentDigest: String,
+        @Path("id") id: String,
+        @Body body: RequestBody,
+    ): ApiEnvelope<MomentCommentDto>
+
+    @DELETE("api/moments/comments/{id}")
+    suspend fun deleteMomentComment(@Path("id") id: String): ApiEnvelope<Any>
 }
 
 /**

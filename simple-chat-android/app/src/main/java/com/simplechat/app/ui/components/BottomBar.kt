@@ -52,7 +52,7 @@ fun HomeBottomBar(
             .fillMaxWidth()
             .background(Color.White)
             .navigationBarsPadding()
-            .height(74.dp),
+            .height(56.dp),
         horizontalArrangement = Arrangement.SpaceEvenly,
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -63,20 +63,20 @@ fun HomeBottomBar(
                 modifier = Modifier
                     .weight(1f)
                     .clickable { onSelect(tab) }
-                    .padding(vertical = 8.dp),
+                    .padding(vertical = 4.dp),
             ) {
                 Icon(
                     imageVector = tab.icon,
                     contentDescription = stringResource(tab.labelRes),
                     tint = if (active) TealDark else TextSecondary,
-                    modifier = Modifier.size(26.dp),
+                    modifier = Modifier.size(22.dp),
                 )
                 Text(
                     text = stringResource(tab.labelRes),
                     color = if (active) TealDark else TextSecondary,
-                    fontSize = 16.sp,
+                    fontSize = 11.sp,
                     fontWeight = if (active) FontWeight.Medium else FontWeight.Normal,
-                    modifier = Modifier.padding(top = 3.dp),
+                    modifier = Modifier.padding(top = 2.dp),
                 )
             }
         }

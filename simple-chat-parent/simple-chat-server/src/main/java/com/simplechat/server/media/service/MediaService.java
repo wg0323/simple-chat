@@ -13,7 +13,11 @@ public interface MediaService extends IService<MediaFile> {
 
     MediaVO upload(MultipartFile file, String type, Long uploaderId);
 
-    MediaDownload download(Long fileId);
+    MediaFile requireFile(Long fileId);
+
+    MediaDownload download(Long fileId, long offset, long length);
+
+    MediaFile requireOwned(Long fileId, Long userId);
 
     boolean existsOwned(Long fileId, Long userId);
 }

@@ -9,10 +9,12 @@ import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
 import com.simplechat.app.data.ConversationTitleCache
 import com.simplechat.app.data.LocalMessageStore
+import com.simplechat.app.data.MomentRepository
 import com.simplechat.app.data.SessionStore
 import com.simplechat.app.data.SyncManager
 import com.simplechat.app.data.media.ImageCompressor
 import com.simplechat.app.data.media.MediaRepository
+import com.simplechat.app.data.media.VideoMetadataReader
 import com.simplechat.app.data.media.VoicePlayer
 import com.simplechat.app.data.media.VoiceRecorder
 import com.simplechat.app.navigation.ChatTarget
@@ -56,6 +58,12 @@ class AppContainer(context: Context) {
         api = apiClient.api,
         imageCompressor = ImageCompressor(appContext, imageLoader),
     )
+
+    val momentRepository = MomentRepository(apiClient.api, apiClient.gson)
+
+    val videoMetadataReader = VideoMetadataReader(appContext)
+
+    val httpClient = apiClient.okHttpClient
 
     val voiceRecorder = VoiceRecorder(appContext)
 

@@ -35,7 +35,7 @@ public class MediaFile implements Serializable {
     /** 文件大小（字节）。 */
     private Long sizeBytes;
 
-    /** 语音时长（毫秒），非语音为 0。 */
+    /** 语音/视频时长（毫秒），图片为 0。 */
     private Integer durationMs;
 
     /** 图片宽度，非图片为 0。 */
