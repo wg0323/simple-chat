@@ -6,6 +6,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.data.ChatSocket
+import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.ConversationTitleCache
 import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.Session
@@ -32,6 +33,7 @@ class AppViewModel(
     private val socket: ChatSocket,
     private val messageNotifier: MessageNotifier,
     private val conversationCache: ConversationTitleCache,
+    private val conversationStore: ConversationStore,
     private val messageStore: LocalMessageStore,
     private val syncManager: SyncManager,
 ) : ViewModel() {
@@ -53,11 +55,13 @@ class AppViewModel(
                     socket.disconnect()
                     messageNotifier.cancelAll()
                     conversationCache.clear()
+                    conversationStore.clear()
                     messageStore.clear()
                 } else if (session.userId != connectedUserId) {
                     connectedUserId = session.userId
                     syncJob?.cancel()
                     messageStore.clear()
+                    conversationStore.load()
                     socket.connect()
                 }
             }
@@ -97,6 +101,7 @@ class AppViewModel(
                     socket = container.chatSocket,
                     messageNotifier = container.messageNotifier,
                     conversationCache = container.conversationCache,
+                    conversationStore = container.conversationStore,
                     messageStore = container.localMessageStore,
                     syncManager = container.syncManager,
                 )

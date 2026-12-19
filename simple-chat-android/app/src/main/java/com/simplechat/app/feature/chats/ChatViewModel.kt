@@ -10,6 +10,7 @@ import com.simplechat.app.AppContainer
 import com.simplechat.app.R
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
+import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.SocketEvent
 import com.simplechat.app.data.SyncManager
@@ -100,6 +101,7 @@ class ChatViewModel(
     private val socket: ChatSocket,
     private val syncManager: SyncManager,
     private val messageStore: LocalMessageStore,
+    private val conversationStore: ConversationStore,
     private val mediaUrl: (String) -> String,
 ) : ViewModel() {
 
@@ -118,6 +120,7 @@ class ChatViewModel(
     private var recordTicker: Job? = null
 
     init {
+        viewModelScope.launch { conversationStore.markRead(conversationId) }
         load()
         viewModelScope.launch {
             socket.events.collect { event ->
@@ -372,7 +375,7 @@ class ChatViewModel(
                 messageStore.mergeHistory(conversationId, history)
                 val messages = messageStore.messages(conversationId).map { it.toUi() }
                 _state.value = ChatUiState.Ready(groupTimes(messages))
-                (messages.lastOrNull { !it.system }?.seq)?.toLongOrNull()?.let { markRead(it) }
+                messages.mapNotNull { it.seq?.toLongOrNull() }.maxOrNull()?.let { markRead(it) }
                 val historyMaxSeq = history.mapNotNull { it.seq?.toLongOrNull() }.maxOrNull()
                 val syncedSeq = messageStore.syncedSeq(conversationId)
                 if (historyMaxSeq != null && syncedSeq != null && syncedSeq < historyMaxSeq) {
@@ -422,6 +425,7 @@ class ChatViewModel(
 
     private fun markRead(seq: Long) {
         viewModelScope.launch {
+            conversationStore.markRead(conversationId, seq.toString())
             try {
                 repository.markRead(conversationId, seq)
             } catch (e: CancellationException) {
@@ -598,6 +602,7 @@ class ChatViewModel(
                     socket = container.chatSocket,
                     syncManager = container.syncManager,
                     messageStore = container.localMessageStore,
+                    conversationStore = container.conversationStore,
                     mediaUrl = container::mediaUrl,
                 )
             }

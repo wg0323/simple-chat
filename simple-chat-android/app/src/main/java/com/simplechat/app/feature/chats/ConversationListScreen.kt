@@ -1,20 +1,22 @@
 package com.simplechat.app.feature.chats
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
@@ -31,6 +33,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.simplechat.app.AppContainer
@@ -55,6 +59,9 @@ fun ConversationListRoute(
         factory = ConversationListViewModel.factory(container)
     )
     val state by viewModel.state.collectAsStateWithLifecycle()
+    LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        viewModel.onResume()
+    }
     ConversationListScreen(
         state = state,
         onRetry = viewModel::refresh,
@@ -143,7 +150,17 @@ private fun ConversationRow(item: ConversationItemUi, onClick: () -> Unit) {
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp),
     ) {
-        UserAvatar(imageRes = item.avatarRes, size = 46.dp, online = item.online)
+        Box {
+            UserAvatar(imageRes = item.avatarRes, size = 46.dp, online = item.online)
+            if (item.unread > 0) {
+                UnreadBadge(
+                    unread = item.unread,
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .offset(x = 4.dp, y = (-4).dp),
+                )
+            }
+        }
         Column(
             modifier = Modifier
                 .weight(1f)
@@ -166,36 +183,37 @@ private fun ConversationRow(item: ConversationItemUi, onClick: () -> Unit) {
                     modifier = Modifier.padding(start = 8.dp),
                 )
             }
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
+            Text(
+                text = previewText(item.preview),
+                color = TextSecondary,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(top = 2.dp),
-            ) {
-                Text(
-                    text = previewText(item.preview),
-                    color = TextSecondary,
-                    fontSize = 13.sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (item.unread > 0) {
-                    Box(
-                        modifier = Modifier
-                            .padding(start = 8.dp)
-                            .size(20.dp)
-                            .background(UnreadRed, CircleShape),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = if (item.unread > 99) "99+" else item.unread.toString(),
-                            color = Color.White,
-                            fontSize = if (item.unread > 99) 8.sp else 11.sp,
-                            fontWeight = FontWeight.Medium,
-                        )
-                    }
-                }
-            }
+            )
         }
+    }
+}
+
+@Composable
+private fun UnreadBadge(unread: Int, modifier: Modifier = Modifier) {
+    val shape = RoundedCornerShape(9.dp)
+    Box(
+        modifier = modifier
+            .defaultMinSize(minWidth = 18.dp, minHeight = 18.dp)
+            .background(UnreadRed, shape)
+            .border(1.5.dp, Color.White, shape)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = if (unread > 99) "99+" else unread.toString(),
+            color = Color.White,
+            fontSize = 10.sp,
+            lineHeight = 10.sp,
+            fontWeight = FontWeight.Medium,
+            maxLines = 1,
+        )
     }
 }
 

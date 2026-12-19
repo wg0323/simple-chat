@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.AppContainer
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
+import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.ConversationTitleCache
 import com.simplechat.app.data.SocketEvent
 import com.simplechat.app.data.SocketState
@@ -59,6 +60,7 @@ class ConversationListViewModel(
     private val repository: ChatRepository,
     private val socket: ChatSocket,
     private val conversationCache: ConversationTitleCache,
+    private val conversationStore: ConversationStore,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow<ConversationListUiState>(ConversationListUiState.Loading)
@@ -66,8 +68,17 @@ class ConversationListViewModel(
 
     private var loadJob: Job? = null
     private var socketConnected = false
+    private var initialLoadDone = false
 
     init {
+        viewModelScope.launch {
+            conversationStore.conversations.collect { conversations ->
+                when {
+                    conversations.isNotEmpty() -> render(conversations)
+                    _state.value is ConversationListUiState.Ready -> render(emptyList())
+                }
+            }
+        }
         refresh()
         viewModelScope.launch {
             socket.events.collect { event ->
@@ -97,6 +108,12 @@ class ConversationListViewModel(
         }
     }
 
+    fun onResume() {
+        if (initialLoadDone && _state.value is ConversationListUiState.Ready) {
+            refreshSilently()
+        }
+    }
+
     private fun refreshSilently() {
         loadJob?.cancel()
         loadJob = viewModelScope.launch { load(showLoading = false) }
@@ -106,11 +123,15 @@ class ConversationListViewModel(
         if (showLoading) {
             _state.value = ConversationListUiState.Loading
         }
+        conversationStore.load()
+        val cached = conversationStore.conversations.value
+        if (cached.isNotEmpty() && (showLoading || _state.value is ConversationListUiState.Loading)) {
+            render(cached)
+        }
         try {
             val conversations = repository.conversations()
-            conversationCache.update(conversations)
-            val items = conversations.map { it.toUi() }
-            _state.value = ConversationListUiState.Ready(items, socketConnected)
+            conversationStore.replace(conversations)
+            render(conversationStore.conversations.value)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -118,6 +139,15 @@ class ConversationListViewModel(
                 _state.value = ConversationListUiState.Error(e.message ?: "加载会话失败")
             }
         }
+        initialLoadDone = true
+    }
+
+    private fun render(conversations: List<ConversationDto>) {
+        conversationCache.update(conversations)
+        _state.value = ConversationListUiState.Ready(
+            items = conversations.map { it.toUi() },
+            socketConnected = socketConnected,
+        )
     }
 
     private fun ConversationDto.toUi(): ConversationItemUi {
@@ -193,6 +223,7 @@ class ConversationListViewModel(
                     repository = container.chatRepository,
                     socket = container.chatSocket,
                     conversationCache = container.conversationCache,
+                    conversationStore = container.conversationStore,
                 )
             }
         }
