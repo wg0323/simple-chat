@@ -5,6 +5,7 @@ import com.simplechat.framework.idempotency.Idempotent;
 import com.example.auth.core.model.AuthPrincipal;
 import com.simplechat.server.user.dto.UpdateProfileRequest;
 import com.simplechat.server.user.service.UserService;
+import com.simplechat.server.user.vo.UserProfileVO;
 import com.simplechat.server.user.vo.UserVO;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -46,12 +47,13 @@ public class UserController {
     }
 
     @Operation(summary = "查看用户资料")
-    @ApiResponse(responseCode = "200", description = "用户资料")
+    @ApiResponse(responseCode = "200", description = "用户资料及与当前用户的关系状态")
     @GetMapping("/{id}")
-    public Result<UserVO> getProfile(
+    public Result<UserProfileVO> getProfile(
             @Parameter(description = "用户 ID", required = true)
-            @PathVariable Long id) {
-        return Result.ok(userService.getProfile(id));
+            @PathVariable Long id,
+            @AuthenticationPrincipal AuthPrincipal authUser) {
+        return Result.ok(userService.getProfile(authUser.userId(), id));
     }
 
     @Operation(summary = "修改我的资料")

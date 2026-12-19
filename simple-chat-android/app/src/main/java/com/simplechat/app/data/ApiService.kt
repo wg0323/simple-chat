@@ -3,6 +3,9 @@ package com.simplechat.app.data
 import com.simplechat.app.data.model.ApiEnvelope
 import com.simplechat.app.data.model.ConversationDto
 import com.simplechat.app.data.model.FriendDto
+import com.simplechat.app.data.model.FriendQrCodeDto
+import com.simplechat.app.data.model.FriendQrProfileDto
+import com.simplechat.app.data.model.FriendRequestDto
 import com.simplechat.app.data.model.LoginRequest
 import com.simplechat.app.data.model.MomentCommentDto
 import com.simplechat.app.data.model.MomentDto
@@ -69,6 +72,45 @@ interface ApiService {
 
     @GET("api/friends")
     suspend fun friends(): ApiEnvelope<List<FriendDto>>
+
+    @GET("api/users/search")
+    suspend fun searchUsers(@Query("keyword") keyword: String): ApiEnvelope<List<UserDto>>
+
+    @GET("api/users/{id}")
+    suspend fun userProfile(@Path("id") id: String): ApiEnvelope<UserDto>
+
+    @POST("api/friends/requests")
+    suspend fun sendFriendRequest(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Header("Content-Digest") contentDigest: String,
+        @Body body: RequestBody,
+    ): ApiEnvelope<Any>
+
+    @GET("api/friends/requests")
+    suspend fun friendRequests(@Query("type") type: String): ApiEnvelope<List<FriendRequestDto>>
+
+    @POST("api/friends/requests/{id}/accept")
+    suspend fun acceptFriendRequest(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<Any>
+
+    @POST("api/friends/requests/{id}/reject")
+    suspend fun rejectFriendRequest(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<Any>
+
+    @GET("api/friends/qr-code")
+    suspend fun myFriendQrCode(): ApiEnvelope<FriendQrCodeDto>
+
+    @GET("api/friends/qr")
+    suspend fun resolveFriendQr(@Query("token") token: String): ApiEnvelope<FriendQrProfileDto>
+
+    @POST("api/friends/qr-code/reset")
+    suspend fun resetFriendQrCode(
+        @Header("Idempotency-Key") idempotencyKey: String,
+    ): ApiEnvelope<Any>
 
     @Multipart
     @POST("api/media")

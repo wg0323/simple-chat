@@ -43,6 +43,9 @@ public class User implements Serializable {
     /** 个性签名。 */
     private String signature;
 
+    /** 个人二维码版本号，重置后旧二维码失效。 */
+    private Integer friendQrVersion;
+
     /** 状态：0-正常，1-禁用。 */
     private Integer status;
 

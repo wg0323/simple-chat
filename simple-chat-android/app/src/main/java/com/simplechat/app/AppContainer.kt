@@ -9,6 +9,7 @@ import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
 import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.ConversationTitleCache
+import com.simplechat.app.data.FriendRepository
 import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.MomentRepository
 import com.simplechat.app.data.SessionStore
@@ -42,6 +43,8 @@ class AppContainer(context: Context) {
     val authRepository = AuthRepository(apiClient.api, sessionStore)
 
     val chatRepository = ChatRepository(apiClient.api, apiClient.gson)
+
+    val friendRepository = FriendRepository(apiClient.api, apiClient.gson)
 
     val conversationStore = ConversationStore(
         context = appContext,

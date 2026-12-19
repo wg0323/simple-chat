@@ -64,6 +64,10 @@ app:
       enabled: false
 
 simple-chat:
+  friend:
+    qr:
+      secret: ${FRIEND_QR_SECRET:simple-chat-dev-friend-qr-secret-0123456789abcdef}
+      ttl: 7d
   ws:
     port: ${WS_PORT:8081}
     path: /ws

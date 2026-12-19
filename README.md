@@ -30,6 +30,8 @@ M6 之前已插入并落地**朋友圈（Moments）**模块：好友可见动态
 - √ 业务写接口幂等（`Idempotency-Key` + `Content-Digest`）
 - √ 统一响应体、全局异常、雪花 ID 字符串输出、Knife4j 文档
 - √ 好友申请、同意/拒绝、好友列表
+- √ 好友二维码后端：HMAC 签名令牌（默认 7 天有效）、`im_user.friend_qr_version` 重置后旧码立即失效；`GET /api/friends/qr-code`、`GET /api/friends/qr?token=`、`POST /api/friends/qr-code/reset`
+- √ Android 好友添加：通讯录加号进入「添加朋友」（搜索用户、扫一扫、我的二维码）、用户资料页（按关系显示添加/等待验证/通过验证/已是好友）、「新的朋友」（收到的/发出的申请、接受/拒绝）；CameraX + ML Kit bundled 实时扫码，ZXing 本地生成二维码
 - √ 创建群聊、群详情与成员列表
 - √ 单聊/群聊会话、消息发送、历史分页、增量同步、未读与已读位点
 - √ 消息 seq 分配与 `clientMsgId` 幂等
@@ -140,12 +142,13 @@ docker compose up -d
 # 2. 查看状态：simple-chat-mysql、simple-chat-redis 为 healthy，simple-chat-minio 为 running
 docker compose ps
 
-# 3. 首次启动自动初始化 simple_chat 库（数据目录为空时执行 db/schema.sql、db/auth.sql、db/seed.sql、db/moments.sql；
+# 3. 首次启动自动初始化 simple_chat 库（数据目录为空时执行 db/schema.sql、db/auth.sql、db/seed.sql、db/moments.sql、db/friend-qr.sql；
 #    旧共享 mysql-8.0 正在运行且已有 simple_chat 时优先迁移；已有数据目录不会重复执行）
 docker logs simple-chat-mysql
 
-# 3.1 已有数据目录的环境需手工执行朋友圈建表脚本（可重复执行，不引入 Flyway）
+# 3.1 已有数据目录的环境需手工执行朋友圈建表与好友二维码字段脚本（可重复执行，不引入 Flyway）
 docker exec -i simple-chat-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/moments.sql
+docker exec -i simple-chat-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/friend-qr.sql
 
 # 4. 打包后端，产物在 simple-chat-parent/simple-chat-server/target/
 cd simple-chat-parent
@@ -218,9 +221,11 @@ Android 端先启动后端（8080/8081）；手机调试需与开发机同一 Wi
 | `simple-chat.ws.stream-key` | 投递 Stream key | `im:dispatch` |
 | `simple-chat.minio.endpoint` | MinIO 地址 | `http://127.0.0.1:39000` |
 | `simple-chat.minio.bucket` | 媒体桶，启动时自动创建 | `simple-chat` |
+| `simple-chat.friend.qr.secret` | 好友二维码 HMAC 签名密钥，生产必须替换 | `simple-chat-dev-friend-qr-secret-0123456789abcdef`（`FRIEND_QR_SECRET` 可覆盖） |
+| `simple-chat.friend.qr.ttl` | 好友二维码有效期 | `7d` |
 | `serverHost` | Android 访问的后端主机，配置在 `simple-chat-android/gradle.properties` | `192.168.0.150` |
 
-后端配置支持环境变量覆盖：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USERNAME`、`MYSQL_PASSWORD`、`REDIS_HOST`、`REDIS_PORT`、`AUTH_SECRET`、`AUTH_WORKER_ID`、`AUTH_DATACENTER_ID`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`WS_PORT`、`INSTANCE_ID`、`WS_STREAM_KEY`。
+后端配置支持环境变量覆盖：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USERNAME`、`MYSQL_PASSWORD`、`REDIS_HOST`、`REDIS_PORT`、`AUTH_SECRET`、`AUTH_WORKER_ID`、`AUTH_DATACENTER_ID`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`WS_PORT`、`INSTANCE_ID`、`WS_STREAM_KEY`、`FRIEND_QR_SECRET`。
 
 - 当前只配置了 `app` 一个认证端，`/api/auth` 的客户端根为 `/api`，starter 不会把 `/api/**` 绑定到 `ROLE_CLIENT_APP`；新增 web/admin 端时请把认证路径改为 `/api/{client}/auth`。
 - 仓库按约定忽略 `db/`、`docs/`、`deploy/`；新环境需把 auth-starter 的 `db/auth.sql` 复制到 `db/` 后执行。
@@ -323,7 +328,7 @@ A: 先确认后端已启动且手机能访问开发机；`serverHost` 必须是�
 
 **Q: 点击首页搜索、通讯录加号或设置条目没有反应？**
 
-A: M4 只做了入口占位。好友搜索与申请、群聊创建、个人资料编辑在 M6 实现。
+A: 通讯录搜索/加号已接入「添加朋友」（搜索用户、扫一扫、我的二维码）、用户资料页与「新的朋友」，设置页头像右侧二维码图标可进入「我的二维码」；群聊创建、个人资料编辑等其余 M6 条目仍是入口占位。
 
 **Q: App 切到后台后为什么收不到本地通知？**
 

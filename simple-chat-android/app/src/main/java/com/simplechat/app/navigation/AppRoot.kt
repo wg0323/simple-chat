@@ -50,6 +50,11 @@ import com.simplechat.app.feature.auth.RegisterRoute
 import com.simplechat.app.feature.chats.ChatRoute
 import com.simplechat.app.feature.chats.ConversationListRoute
 import com.simplechat.app.feature.contacts.ContactsRoute
+import com.simplechat.app.feature.friends.AddFriendRoute
+import com.simplechat.app.feature.friends.MyQrCodeRoute
+import com.simplechat.app.feature.friends.NewFriendsRoute
+import com.simplechat.app.feature.friends.QrScanRoute
+import com.simplechat.app.feature.friends.UserProfileRoute
 import com.simplechat.app.feature.moments.MomentsRoute
 import com.simplechat.app.feature.moments.MyMomentsRoute
 import com.simplechat.app.feature.moments.PublishMomentRoute
@@ -139,6 +144,9 @@ private fun MainNav(container: AppContainer) {
                     navController.navigate("chat/$conversationId?title=${Uri.encode(title)}&group=$isGroup")
                 },
                 onOpenMyMoments = { navController.navigate("moments/mine") },
+                onOpenAddFriend = { navController.navigate("friends/add") },
+                onOpenNewFriends = { navController.navigate("friends/new") },
+                onOpenMyQr = { navController.navigate("friends/my-qr") },
             )
         }
         composable("moments/mine") {
@@ -157,6 +165,58 @@ private fun MainNav(container: AppContainer) {
                 container = container,
                 onBack = { navController.popBackStack() },
                 onPublished = { navController.popBackStack() },
+            )
+        }
+        composable("friends/add") {
+            AddFriendRoute(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onOpenUser = { userId -> navController.navigate("user/$userId") },
+                onOpenQrScan = { navController.navigate("friends/qr-scan") },
+                onOpenMyQr = { navController.navigate("friends/my-qr") },
+                onOpenNewFriends = { navController.navigate("friends/new") },
+            )
+        }
+        composable("friends/qr-scan") {
+            QrScanRoute(
+                container = container,
+                onBack = { navController.popBackStack() },
+                onResolved = { profile ->
+                    navController.navigate(
+                        "user/${profile.userId.orEmpty()}?relation=${profile.relation.orEmpty()}" +
+                            "&requestId=${profile.pendingRequestId.orEmpty()}"
+                    ) {
+                        popUpTo("friends/qr-scan") { inclusive = true }
+                    }
+                },
+            )
+        }
+        composable("friends/my-qr") {
+            MyQrCodeRoute(container = container, onBack = { navController.popBackStack() })
+        }
+        composable("friends/new") {
+            NewFriendsRoute(container = container, onBack = { navController.popBackStack() })
+        }
+        composable(
+            route = "user/{userId}?relation={relation}&requestId={requestId}",
+            arguments = listOf(
+                navArgument("userId") { type = NavType.StringType },
+                navArgument("relation") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+                navArgument("requestId") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { entry ->
+            UserProfileRoute(
+                container = container,
+                userId = entry.arguments?.getString("userId").orEmpty(),
+                initialRelation = entry.arguments?.getString("relation"),
+                pendingRequestId = entry.arguments?.getString("requestId"),
+                onBack = { navController.popBackStack() },
             )
         }
         composable(
@@ -214,6 +274,9 @@ private fun HomeRoute(
     container: AppContainer,
     onOpenChat: (String, String, Boolean) -> Unit,
     onOpenMyMoments: () -> Unit,
+    onOpenAddFriend: () -> Unit,
+    onOpenNewFriends: () -> Unit,
+    onOpenMyQr: () -> Unit,
 ) {
     var selectedTab by rememberSaveable { mutableStateOf(HomeTab.Messages) }
     Scaffold(
@@ -230,9 +293,17 @@ private fun HomeRoute(
         ) {
             when (selectedTab) {
                 HomeTab.Messages -> ConversationListRoute(container = container, onOpenChat = onOpenChat)
-                HomeTab.Contacts -> ContactsRoute(container = container)
+                HomeTab.Contacts -> ContactsRoute(
+                    container = container,
+                    onOpenAddFriend = onOpenAddFriend,
+                    onOpenNewFriends = onOpenNewFriends,
+                )
                 HomeTab.Moments -> MomentsRoute(container = container)
-                HomeTab.Settings -> SettingsRoute(container = container, onOpenMyMoments = onOpenMyMoments)
+                HomeTab.Settings -> SettingsRoute(
+                    container = container,
+                    onOpenMyMoments = onOpenMyMoments,
+                    onOpenMyQr = onOpenMyQr,
+                )
             }
         }
     }

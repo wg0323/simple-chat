@@ -1,6 +1,7 @@
 package com.simplechat.app.feature.contacts
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,12 +9,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Add
+import androidx.compose.material.icons.outlined.PersonAdd
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -38,22 +43,34 @@ import com.simplechat.app.ui.components.CircleIconButton
 import com.simplechat.app.ui.components.DarkTopBar
 import com.simplechat.app.ui.components.StatusBarAppearance
 import com.simplechat.app.ui.components.UserAvatar
+import com.simplechat.app.ui.theme.IconCircle
 import com.simplechat.app.ui.theme.Ink
 import com.simplechat.app.ui.theme.Teal
 import com.simplechat.app.ui.theme.TextPrimary
 import com.simplechat.app.ui.theme.TextSecondary
 
 @Composable
-fun ContactsRoute(container: AppContainer) {
+fun ContactsRoute(
+    container: AppContainer,
+    onOpenAddFriend: () -> Unit,
+    onOpenNewFriends: () -> Unit,
+) {
     val viewModel: ContactsViewModel = viewModel(factory = ContactsViewModel.factory(container))
     val state by viewModel.state.collectAsStateWithLifecycle()
-    ContactsScreen(state = state, onRetry = viewModel::retry)
+    ContactsScreen(
+        state = state,
+        onRetry = viewModel::retry,
+        onOpenAddFriend = onOpenAddFriend,
+        onOpenNewFriends = onOpenNewFriends,
+    )
 }
 
 @Composable
 fun ContactsScreen(
     state: ContactsUiState,
     onRetry: () -> Unit,
+    onOpenAddFriend: () -> Unit,
+    onOpenNewFriends: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarAppearance(useLightIcons = true)
@@ -68,14 +85,14 @@ fun ContactsScreen(
                 CircleIconButton(
                     icon = Icons.Outlined.Search,
                     contentDescription = stringResource(R.string.search),
-                    onClick = {},
+                    onClick = onOpenAddFriend,
                 )
             },
             trailing = {
                 CircleIconButton(
                     icon = Icons.Outlined.Add,
                     contentDescription = stringResource(R.string.add),
-                    onClick = {},
+                    onClick = onOpenAddFriend,
                 )
             },
         )
@@ -115,6 +132,9 @@ fun ContactsScreen(
                                     .toSortedMap()
                             }
                             LazyColumn(modifier = Modifier.fillMaxSize()) {
+                                item(key = "new-friends") {
+                                    NewFriendsEntryRow(onClick = onOpenNewFriends)
+                                }
                                 item(key = "my-contact") {
                                     Text(
                                         text = stringResource(R.string.my_contact),
@@ -207,3 +227,39 @@ private fun displayName(friend: FriendDto): String =
     friend.remark?.takeIf { it.isNotBlank() }
         ?: friend.nickname?.takeIf { it.isNotBlank() }
         ?: friend.username.orEmpty()
+
+@Composable
+private fun NewFriendsEntryRow(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = modifier
+            .fillMaxWidth()
+            .height(72.dp)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp),
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .size(48.dp)
+                .background(IconCircle, CircleShape),
+        ) {
+            Icon(
+                imageVector = Icons.Outlined.PersonAdd,
+                contentDescription = null,
+                tint = Teal,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Text(
+            text = stringResource(R.string.friend_new),
+            color = TextPrimary,
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 12.dp),
+        )
+    }
+}

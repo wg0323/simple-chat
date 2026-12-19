@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,7 +65,11 @@ import com.simplechat.app.ui.theme.UnreadRed
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsRoute(container: AppContainer, onOpenMyMoments: () -> Unit) {
+fun SettingsRoute(
+    container: AppContainer,
+    onOpenMyMoments: () -> Unit,
+    onOpenMyQr: () -> Unit,
+) {
     val session by container.sessionStore.session.collectAsStateWithLifecycle(initialValue = null)
     val scope = rememberCoroutineScope()
     var showLogoutDialog by remember { mutableStateOf(false) }
@@ -73,6 +78,7 @@ fun SettingsRoute(container: AppContainer, onOpenMyMoments: () -> Unit) {
         session = session,
         onLogoutClick = { showLogoutDialog = true },
         onOpenMyMoments = onOpenMyMoments,
+        onOpenMyQr = onOpenMyQr,
     )
 
     if (showLogoutDialog) {
@@ -104,6 +110,7 @@ fun SettingsScreen(
     session: Session?,
     onLogoutClick: () -> Unit,
     onOpenMyMoments: () -> Unit,
+    onOpenMyQr: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarAppearance(useLightIcons = true)
@@ -129,7 +136,7 @@ fun SettingsScreen(
                         .fillMaxWidth()
                         .background(Color.White),
                 ) {
-                    ProfileHeader(session)
+                    ProfileHeader(session = session, onOpenMyQr = onOpenMyQr)
                     SettingRow(
                         icon = Icons.Outlined.PhotoLibrary,
                         title = stringResource(R.string.my_moments_title),
@@ -197,7 +204,7 @@ fun SettingsScreen(
 }
 
 @Composable
-private fun ProfileHeader(session: Session?) {
+private fun ProfileHeader(session: Session?, onOpenMyQr: () -> Unit) {
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -223,12 +230,14 @@ private fun ProfileHeader(session: Session?) {
                 modifier = Modifier.padding(top = 3.dp),
             )
         }
-        Icon(
-            imageVector = Icons.Outlined.QrCode2,
-            contentDescription = null,
-            tint = TextPrimary,
-            modifier = Modifier.size(24.dp),
-        )
+        IconButton(onClick = onOpenMyQr) {
+            Icon(
+                imageVector = Icons.Outlined.QrCode2,
+                contentDescription = stringResource(R.string.friend_my_qr),
+                tint = TextPrimary,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 

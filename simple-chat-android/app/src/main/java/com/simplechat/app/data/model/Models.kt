@@ -59,6 +59,8 @@ data class UserDto(
     val nickname: String? = null,
     val avatarFileId: String? = null,
     val signature: String? = null,
+    val relation: String? = null,
+    val pendingRequestId: String? = null,
 )
 
 data class MessageDto(
@@ -174,3 +176,32 @@ data class CreateMomentBody(
 )
 
 data class CreateCommentBody(val content: String)
+
+data class SendFriendRequestBody(
+    val toUserId: String,
+    val message: String? = null,
+)
+
+data class FriendRequestDto(
+    val id: String? = null,
+    val fromUser: UserDto? = null,
+    val toUser: UserDto? = null,
+    val applyMessage: String? = null,
+    val status: Int = 0,
+    val createTime: String? = null,
+)
+
+data class FriendQrCodeDto(
+    val content: String? = null,
+    val expiresAt: String? = null,
+)
+
+data class FriendQrProfileDto(
+    val userId: String? = null,
+    val username: String? = null,
+    val nickname: String? = null,
+    val avatarFileId: String? = null,
+    val signature: String? = null,
+    val relation: String? = null,
+    val pendingRequestId: String? = null,
+)

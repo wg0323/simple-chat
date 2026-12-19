@@ -4,11 +4,14 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.simplechat.common.exception.BizException;
 import com.simplechat.common.exception.ErrorCode;
 import com.simplechat.common.util.BeanUtils;
+import com.simplechat.server.friend.dto.FriendRelationResult;
+import com.simplechat.server.friend.service.FriendRelationService;
 import com.simplechat.server.media.service.MediaService;
 import com.simplechat.server.user.dto.UpdateProfileRequest;
 import com.simplechat.server.user.entity.User;
 import com.simplechat.server.user.mapper.UserMapper;
 import com.simplechat.server.user.service.UserService;
+import com.simplechat.server.user.vo.UserProfileVO;
 import com.simplechat.server.user.vo.UserVO;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -24,6 +27,7 @@ import java.util.List;
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements UserService {
 
     private final MediaService mediaService;
+    private final FriendRelationService friendRelationService;
 
     @Override
     public User getByUsername(String username) {
@@ -56,12 +60,30 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements Us
     }
 
     @Override
+    public int resetFriendQrVersion(Long userId) {
+        return baseMapper.incrementFriendQrVersion(userId);
+    }
+
+    @Override
     public UserVO getProfile(Long userId) {
         User user = getById(userId);
         if (user == null) {
             throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
         }
         return toVO(user);
+    }
+
+    @Override
+    public UserProfileVO getProfile(Long currentUserId, Long userId) {
+        User user = getById(userId);
+        if (user == null) {
+            throw new BizException(ErrorCode.NOT_FOUND, "用户不存在");
+        }
+        UserProfileVO vo = BeanUtils.toBean(user, UserProfileVO.class);
+        FriendRelationResult relation = friendRelationService.resolve(currentUserId, userId);
+        vo.setRelation(relation.getRelation());
+        vo.setPendingRequestId(relation.getPendingRequestId());
+        return vo;
     }
 
     @Override

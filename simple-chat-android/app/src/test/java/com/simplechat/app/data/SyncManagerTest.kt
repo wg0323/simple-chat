@@ -210,6 +210,39 @@ class SyncManagerTest {
 
         override suspend fun friends(): ApiEnvelope<List<FriendDto>> = error("unused")
 
+        override suspend fun searchUsers(keyword: String): ApiEnvelope<List<UserDto>> = error("unused")
+
+        override suspend fun userProfile(id: String): ApiEnvelope<UserDto> = error("unused")
+
+        override suspend fun sendFriendRequest(
+            idempotencyKey: String,
+            contentDigest: String,
+            body: RequestBody,
+        ): ApiEnvelope<Any> = error("unused")
+
+        override suspend fun friendRequests(
+            type: String,
+        ): ApiEnvelope<List<com.simplechat.app.data.model.FriendRequestDto>> = error("unused")
+
+        override suspend fun acceptFriendRequest(
+            idempotencyKey: String,
+            id: String,
+        ): ApiEnvelope<Any> = error("unused")
+
+        override suspend fun rejectFriendRequest(
+            idempotencyKey: String,
+            id: String,
+        ): ApiEnvelope<Any> = error("unused")
+
+        override suspend fun myFriendQrCode(): ApiEnvelope<com.simplechat.app.data.model.FriendQrCodeDto> =
+            error("unused")
+
+        override suspend fun resolveFriendQr(
+            token: String,
+        ): ApiEnvelope<com.simplechat.app.data.model.FriendQrProfileDto> = error("unused")
+
+        override suspend fun resetFriendQrCode(idempotencyKey: String): ApiEnvelope<Any> = error("unused")
+
         override suspend fun uploadMedia(
             idempotencyKey: String,
             contentDigest: String,
