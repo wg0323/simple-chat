@@ -62,7 +62,7 @@ M6 之前已插入并落地**朋友圈（Moments）**模块：好友可见动态
 
 | 设置 | 单聊 | 群聊 |
 | ---- | ---- | ---- |
-| <img src="assets/app-settings.png" width="240" alt="设置：个人资料、我的朋友圈入口、设置项与退出登录" /> | <img src="assets/app-chat.png" width="240" alt="单聊：在线状态、日期分隔、左右气泡与输入栏" /> | <img src="assets/app-chat-group.png" width="240" alt="群聊：群名、发送者昵称与头像、群系统消息" /> |
+| <img src="assets/app-settings.png" width="240" alt="设置：个人资料、我的朋友圈入口、设置项与退出登录" /> | <img src="assets/app-chat.png" width="240" alt="单聊：在线状态、文字/Emoji/语音/图片气泡与输入栏" /> | <img src="assets/app-chat-group.png" width="240" alt="群聊：群名、发送者昵称与头像、多人文字/语音/图片消息" /> |
 
 ## 技术栈
 
