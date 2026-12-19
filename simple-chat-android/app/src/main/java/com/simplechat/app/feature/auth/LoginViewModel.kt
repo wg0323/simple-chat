@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.AppContainer
 import com.simplechat.app.data.AuthRepository
+import com.simplechat.app.data.toUserMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -50,7 +51,7 @@ class LoginViewModel(private val authRepository: AuthRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.update { it.copy(loading = false, error = e.message ?: "登录失败") }
+                _state.update { it.copy(loading = false, error = e.toUserMessage("登录失败")) }
             }
         }
     }

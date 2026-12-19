@@ -10,6 +10,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.AppContainer
 import com.simplechat.app.R
 import com.simplechat.app.data.MomentRepository
+import com.simplechat.app.data.toUserMessage
 import com.simplechat.app.data.media.MediaRepository
 import com.simplechat.app.data.media.PreparedImage
 import com.simplechat.app.data.media.VideoMetadataReader
@@ -248,7 +249,7 @@ class PublishMomentViewModel(
                 _state.update { state ->
                     state.copy(
                         publishing = false,
-                        errorMessage = e.message?.takeIf { it.isNotBlank() } ?: "发布失败",
+                        errorMessage = e.toUserMessage("发布失败"),
                         media = state.media.map { item ->
                             if (item.uploaded) {
                                 item.withStatus(uploading = false, failed = false)

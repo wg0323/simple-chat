@@ -12,6 +12,7 @@ import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.ConversationTitleCache
 import com.simplechat.app.data.SocketEvent
 import com.simplechat.app.data.SocketState
+import com.simplechat.app.data.toUserMessage
 import com.simplechat.app.data.model.ConversationDto
 import com.simplechat.app.data.model.MessageContent
 import com.simplechat.app.data.model.MessageContentParser
@@ -136,7 +137,7 @@ class ConversationListViewModel(
             throw e
         } catch (e: Exception) {
             if (_state.value !is ConversationListUiState.Ready) {
-                _state.value = ConversationListUiState.Error(e.message ?: "加载会话失败")
+                _state.value = ConversationListUiState.Error(e.toUserMessage("加载会话失败"))
             }
         }
         initialLoadDone = true

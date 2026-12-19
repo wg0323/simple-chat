@@ -14,6 +14,7 @@ import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.LocalMessageStore
 import com.simplechat.app.data.SocketEvent
 import com.simplechat.app.data.SyncManager
+import com.simplechat.app.data.toUserMessage
 import com.simplechat.app.data.media.MediaRepository
 import com.simplechat.app.data.media.RecordedVoice
 import com.simplechat.app.data.media.VoicePlayer
@@ -386,7 +387,7 @@ class ChatViewModel(
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = ChatUiState.Error(e.message ?: "加载消息失败")
+                _state.value = ChatUiState.Error(e.toUserMessage("加载消息失败"))
             }
         }
     }

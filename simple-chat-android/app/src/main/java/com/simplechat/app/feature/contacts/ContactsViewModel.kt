@@ -8,6 +8,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.AppContainer
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.model.FriendDto
+import com.simplechat.app.data.toUserMessage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +40,7 @@ class ContactsViewModel(private val repository: ChatRepository) : ViewModel() {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                _state.value = ContactsUiState.Error(e.message ?: "加载联系人失败")
+                _state.value = ContactsUiState.Error(e.toUserMessage("加载联系人失败"))
             }
         }
     }

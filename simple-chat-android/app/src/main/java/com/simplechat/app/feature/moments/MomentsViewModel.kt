@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.simplechat.app.AppContainer
 import com.simplechat.app.R
 import com.simplechat.app.data.MomentRepository
+import com.simplechat.app.data.toUserMessage
 import com.simplechat.app.data.model.MomentPageDto
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
@@ -108,7 +109,7 @@ class MomentsViewModel(
                 val latest = _state.value as? MomentsUiState.Ready ?: return@launch
                 _state.value = latest.copy(
                     loadingMore = false,
-                    loadMoreError = e.message.orEmpty(),
+                    loadMoreError = e.toUserMessage("加载更多失败"),
                 )
             }
         }
@@ -191,7 +192,7 @@ class MomentsViewModel(
             } catch (e: Exception) {
                 val open = _comments.value as? CommentsUiState.Open
                 if (open?.momentId == momentId) {
-                    _comments.value = open.copy(loading = false, error = e.message.orEmpty())
+                    _comments.value = open.copy(loading = false, error = e.toUserMessage("评论加载失败"))
                 }
             }
         }
@@ -299,7 +300,7 @@ class MomentsViewModel(
                 _state.value = current.copy(refreshing = false)
                 _uiMessages.tryEmit(R.string.moments_load_failed)
             } else {
-                _state.value = MomentsUiState.Error(e.message.orEmpty())
+                _state.value = MomentsUiState.Error(e.toUserMessage("加载失败"))
             }
         }
     }
