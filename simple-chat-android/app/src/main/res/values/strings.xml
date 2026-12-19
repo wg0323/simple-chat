@@ -182,4 +182,30 @@
     <string name="friend_profile_accept">通过验证</string>
     <string name="friend_profile_friend">已是好友</string>
     <string name="friend_profile_self">这是你自己的二维码</string>
+
+    <string name="call_video">视频通话</string>
+    <string name="call_incoming_hint">来电邀请</string>
+    <string name="call_calling">正在呼叫…</string>
+    <string name="call_waiting">等待对方接听…</string>
+    <string name="call_connecting">正在连接…</string>
+    <string name="call_reconnecting">网络重连中…</string>
+    <string name="call_accept">接听</string>
+    <string name="call_decline">拒绝</string>
+    <string name="call_slide_to_answer">滑动接听</string>
+    <string name="call_volume">音量</string>
+    <string name="call_hang_up">挂断</string>
+    <string name="call_mute">静音</string>
+    <string name="call_unmute">取消静音</string>
+    <string name="call_camera_off">关闭摄像头</string>
+    <string name="call_camera_on">打开摄像头</string>
+    <string name="call_permission_required">需要相机和麦克风权限才能视频通话</string>
+    <string name="call_permission_grant">授予权限</string>
+    <string name="call_self_preview">本地画面</string>
+    <string name="call_remote_preview">对方画面</string>
+    <string name="call_ended_peer_rejected">对方已拒绝</string>
+    <string name="call_ended_peer_canceled">对方已取消</string>
+    <string name="call_ended_peer_hung_up">通话已结束</string>
+    <string name="call_ended_timeout">无人接听</string>
+    <string name="call_ended_local_hang_up">已挂断</string>
+    <string name="call_failed">通话失败，请重试</string>
 </resources>

@@ -5,6 +5,8 @@ import coil.Coil
 import coil.ImageLoader
 import com.simplechat.app.data.ApiClient
 import com.simplechat.app.data.AuthRepository
+import com.simplechat.app.data.CallCoordinator
+import com.simplechat.app.data.CallRepository
 import com.simplechat.app.data.ChatRepository
 import com.simplechat.app.data.ChatSocket
 import com.simplechat.app.data.ConversationStore
@@ -70,6 +72,10 @@ class AppContainer(context: Context) {
     )
 
     val momentRepository = MomentRepository(apiClient.api, apiClient.gson)
+
+    val callRepository = CallRepository(apiClient.api, apiClient.gson)
+
+    val callCoordinator = CallCoordinator(apiClient.gson)
 
     val videoMetadataReader = VideoMetadataReader(appContext)
 

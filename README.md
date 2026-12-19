@@ -22,6 +22,8 @@ M6 之前已插入并落地**朋友圈（Moments）**模块：好友可见动态
 
 容量模型、Redis Streams 投递与扩容方案见 [docs/design.md](docs/design.md)。
 
+一对一视频通话（开发阶段）已接入自托管 LiveKit：基于 LiveKit SFU 承载 1v1 音视频，Spring Boot 负责呼叫状态机、好友校验与 LiveKit 令牌签发，Android 端提供视频入口、来电页与通话页；设计与实施说明见 [docs/video-call-design.md](docs/video-call-design.md)。
+
 ### 核心功能
 
 - √ 用户名 + 密码注册、登录、登出（auth-starter：30 分钟 access + refresh 轮换、会话撤销、登录限流、审计）
@@ -49,6 +51,7 @@ M6 之前已插入并落地**朋友圈（Moments）**模块：好友可见动态
 - √ 朋友圈后端（moment 业务域）：发布（文字 0~1500 字、1~9 图或 1 视频）、好友 Feed/我的朋友圈游标分页、删除、点赞/取消点赞、平铺评论/删除评论；可见性服务端校验、计数原子增减、发布/点赞/评论幂等
 - √ 媒体：支持 `video/mp4`（JCodec 校验 ≤15 秒、≤50MB）、图片宽高落库、`/api/media/{id}` Range 分段读取（206）；Servlet multipart 60MB/64MB、Nginx `client_max_body_size 64m`
 - √ Android 朋友圈：底部第 4 个 Tab、设置页「我的朋友圈」入口、图文/视频发布（上传进度与失败重试、已传文件不重传）、点赞乐观更新、共享 Emoji 评论弹层、图片/视频全屏预览与 Media3 播放
+- √ 一对一视频通话（LiveKit 自托管）：单聊会话发起、来电邀请、接听/拒接/取消/挂断/30 秒超时、忙线与好友校验、Redis 用户锁、短时效 LiveKit JWT、Android 端 LiveKit 音视频画面与前后摄像头/麦克风控制（仅好友单聊；开发阶段仅支持 App 在线来电）
 - 群聊创建与群信息页、个人资料编辑（Android 端，规划中，M6）
 - 压测与扩容演练（规划中，M6）
 
@@ -84,6 +87,8 @@ M6 之前已插入并落地**朋友圈（Moments）**模块：好友可见动态
 | 客户端图片 | Coil（Compose） | 2.7.0 |
 | 客户端构建 | AGP / Gradle | 9.5.0 / 9.6.0 |
 | 客户端 SDK | minSdk / compileSdk | 26 / 36 |
+| 实时音视频 | LiveKit Server（自托管 SFU） | v1.14.1 |
+| 客户端音视频 | LiveKit Android SDK | 2.32.0 |
 
 ## 项目结构
 
@@ -97,23 +102,26 @@ simple-chat/
 │       └── src/main/resources/  # application.yml、logback-spring.xml
 ├── simple-chat-android/         # Kotlin + Compose 客户端
 │   ├── app/src/main/java/com/simplechat/app/
-│   │   ├── data/                # Retrofit、DataStore、WS 客户端、仓库、媒体压缩/上传/播放
-│   │   ├── feature/             # auth / chats / contacts / profile / moments
+│   │   ├── data/                # Retrofit、DataStore、WS 客户端、仓库、媒体压缩/上传/播放、Call 协调器
+│   │   ├── feature/             # auth / chats / contacts / profile / moments / call
 │   │   ├── navigation/          # AppRoot、登录与主界面导航、通知深链参数
 │   │   ├── notification/        # 本地通知与通知渠道
 │   │   └── ui/                  # theme 与通用组件
 │   └── app/src/main/res/        # 头像、字符串、主题、网络安全配置、FileProvider 路径
 ├── assets/                      # README 界面预览截图
-├── docker-compose.yml           # 项目专属中间件编排（MySQL/Redis/MinIO 一键启动）
+├── docker-compose.yml           # 项目专属中间件编排（MySQL/Redis/MinIO/LiveKit 一键启动）
 ├── db/
 │   ├── schema.sql               # 9 张表建表脚本（手工执行）
 │   ├── auth.sql                 # auth-starter 三张认证表（手工执行）
+│   ├── video-call.sql           # 一对一视频通话 im_call 建表脚本（手工执行）
 │   └── seed.sql                 # alice/bobby 测试账号
 ├── deploy/
+│   ├── livekit/dev.yaml         # LiveKit 开发阶段单节点配置（node_ip / keys）
 │   ├── nginx.conf               # 生产 3 实例：8080 HTTP L7 + 8081 TCP stream L4
 │   └── nginx.local.conf         # 本机两实例验证配置（18080/18081、18082/18083）
 ├── docs/
 │   ├── design.md                # 系统设计、容量模型、扩容方案
+│   ├── video-call-design.md     # 一对一视频通话（LiveKit 自托管）设计
 │   ├── prompt.md                # 原始需求
 │   ├── design/                  # Figma 导出截图（21 张 PNG）
 │   └── screenshots/m4/          # Android 客户端实机截图（M4）
@@ -125,21 +133,21 @@ simple-chat/
 
 - JDK 17+（本机 17.0.21），Maven 3.9+（本机 3.9.8）
 - auth-starter 1.1.1 已安装到本地 Maven 仓库；首次执行 `cd D:/MyProducts/auth-starter && mvn install`
-- Docker Desktop；中间件由项目根 `docker-compose.yml` 一键启动：`simple-chat-mysql`、`simple-chat-redis`、`simple-chat-minio`（独立容器名、端口与数据目录，不占用旧共享容器）
+- Docker Desktop；中间件由项目根 `docker-compose.yml` 一键启动：`simple-chat-mysql`、`simple-chat-redis`、`simple-chat-minio`、`simple-chat-livekit`（独立容器名、端口与数据目录，不占用旧共享容器）
 - Android SDK Platform 36（本机 `D:/Android/Sdk`），`adb` 位于 `D:/Android/Sdk/platform-tools/`
-- Android 13+ 首次进入主页会请求通知权限；首次按住麦克风会请求录音权限；拍照走系统相机，不需要额外权限
+- Android 13+ 首次进入主页会请求通知权限；首次按住麦克风会请求录音权限；拍照走系统相机，不需要额外权限；视频通话按需申请相机与麦克风权限
 - Python 3.11（快速开始里解析登录 token），curl
-- 端口 8080（HTTP）、8081（WebSocket）、33306（MySQL）、36379（Redis）、39000/39001（MinIO）
+- 端口 8080（HTTP）、8081（WebSocket）、33306（MySQL）、36379（Redis）、39000/39001（MinIO）、7880/7881（LiveKit 信令/ICE TCP）、50000-50100/udp（LiveKit 媒体）
 
 ## 快速开始
 
 ### 后端启动
 
 ```bash
-# 1. 启动项目专属中间件（MySQL / Redis / MinIO；独立端口 33306/36379/39000·39001，不占用旧共享容器）
+# 1. 启动项目专属中间件（MySQL / Redis / MinIO / LiveKit；独立端口与容器，不占用旧共享容器）
 docker compose up -d
 
-# 2. 查看状态：simple-chat-mysql、simple-chat-redis 为 healthy，simple-chat-minio 为 running
+# 2. 查看状态：simple-chat-mysql、simple-chat-redis、simple-chat-livekit 为 healthy，simple-chat-minio 为 running
 docker compose ps
 
 # 3. 首次启动自动初始化 simple_chat 库（数据目录为空时执行 db/schema.sql、db/auth.sql、db/seed.sql、db/moments.sql、db/friend-qr.sql；
@@ -150,11 +158,16 @@ docker logs simple-chat-mysql
 docker exec -i simple-chat-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/moments.sql
 docker exec -i simple-chat-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/friend-qr.sql
 
+# 3.2 已有数据目录的环境需手工执行一对一视频通话建表脚本（可重复执行）
+docker exec -i simple-chat-mysql mysql -uroot -p123456 --default-character-set=utf8mb4 < db/video-call.sql
+
 # 4. 打包后端，产物在 simple-chat-parent/simple-chat-server/target/
 cd simple-chat-parent
 mvn -DskipTests package
 
-# 5. 启动后端；数据库、Redis、MinIO 地址在 simple-chat-server/src/main/resources/application.yml 修改
+# 5. 启动后端；数据库、Redis、MinIO、LiveKit 地址在 simple-chat-server/src/main/resources/application.yml 修改。
+#    手机真机联调时，视频令牌里的 LiveKit 地址必须设为手机可达的宿主机 IP（与 gradle.properties 的 serverHost 一致）：
+#    LIVEKIT_URL=ws://192.168.0.150:7880 java -Dfile.encoding=UTF-8 -jar simple-chat-server/target/simple-chat-server-1.0.0.jar
 java -Dfile.encoding=UTF-8 -jar simple-chat-server/target/simple-chat-server-1.0.0.jar
 
 # 6. 健康检查，返回 {"status":"UP"} 即启动成功；接口文档 http://127.0.0.1:8080/doc.html
@@ -198,7 +211,7 @@ D:/Android/Sdk/platform-tools/adb.exe install -r app/build/outputs/apk/debug/app
 D:/Android/Sdk/platform-tools/adb.exe shell am start -n com.simplechat.app/.MainActivity
 ```
 
-Android 端先启动后端（8080/8081）；手机调试需与开发机同一 Wi-Fi，并放行 Windows 防火墙的 Java、8080、8081。
+Android 端先启动后端（8080/8081）与 `simple-chat-livekit`；手机调试需与开发机同一 Wi-Fi，并放行 Windows 防火墙的 Java、8080、8081、7880、7881 及 50000-50100/udp。`deploy/livekit/dev.yaml` 的 `rtc.node_ip` 与后端 `LIVEKIT_URL` 中的 IP 都必须改为开发机局域网 IP（与 `serverHost` 一致）。Android Debug 端在取 LiveKit 令牌时，会把回环地址 `127.0.0.1` / `localhost` 自动替换为 `gradle.properties` 中的 `serverHost`；后端未设置 `LIVEKIT_URL` 时也能从真机连上宿主机 LiveKit。
 
 ## 配置说明
 
@@ -223,9 +236,15 @@ Android 端先启动后端（8080/8081）；手机调试需与开发机同一 Wi
 | `simple-chat.minio.bucket` | 媒体桶，启动时自动创建 | `simple-chat` |
 | `simple-chat.friend.qr.secret` | 好友二维码 HMAC 签名密钥，生产必须替换 | `simple-chat-dev-friend-qr-secret-0123456789abcdef`（`FRIEND_QR_SECRET` 可覆盖） |
 | `simple-chat.friend.qr.ttl` | 好友二维码有效期 | `7d` |
+| `simple-chat.livekit.url` | 下发给 Android 的 LiveKit 信令地址，真机联调需为宿主机局域网 IP | `ws://127.0.0.1:7880`（`LIVEKIT_URL` 可覆盖） |
+| `simple-chat.livekit.api-key` / `api-secret` | LiveKit API Key / Secret，需与 `deploy/livekit/dev.yaml` 的 `keys` 一致 | `devkey` / `simple-chat-dev-livekit-secret-0123456789`（`LIVEKIT_API_KEY` / `LIVEKIT_API_SECRET` 可覆盖） |
+| `simple-chat.livekit.token-ttl-seconds` | LiveKit 加入令牌有效期（秒） | `600` |
+| `simple-chat.call.ring-timeout-seconds` | 响铃超时秒数，超时由定时任务置为超时未接 | `30` |
+| `simple-chat.call.lock-ttl-seconds` / `active-lock-ttl-seconds` | 用户通话占位锁 TTL（响铃 / 接通后，秒） | `60` / `14400` |
+| `simple-chat.call.max-call-seconds` | 单次通话最长秒数，超过由定时任务兜底结束 | `14400` |
 | `serverHost` | Android 访问的后端主机，配置在 `simple-chat-android/gradle.properties` | `192.168.0.150` |
 
-后端配置支持环境变量覆盖：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USERNAME`、`MYSQL_PASSWORD`、`REDIS_HOST`、`REDIS_PORT`、`AUTH_SECRET`、`AUTH_WORKER_ID`、`AUTH_DATACENTER_ID`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`WS_PORT`、`INSTANCE_ID`、`WS_STREAM_KEY`、`FRIEND_QR_SECRET`。
+后端配置支持环境变量覆盖：`MYSQL_HOST`、`MYSQL_PORT`、`MYSQL_USERNAME`、`MYSQL_PASSWORD`、`REDIS_HOST`、`REDIS_PORT`、`AUTH_SECRET`、`AUTH_WORKER_ID`、`AUTH_DATACENTER_ID`、`MINIO_ENDPOINT`、`MINIO_ACCESS_KEY`、`MINIO_SECRET_KEY`、`WS_PORT`、`INSTANCE_ID`、`WS_STREAM_KEY`、`FRIEND_QR_SECRET`、`LIVEKIT_URL`、`LIVEKIT_API_KEY`、`LIVEKIT_API_SECRET`。
 
 - 当前只配置了 `app` 一个认证端，`/api/auth` 的客户端根为 `/api`，starter 不会把 `/api/**` 绑定到 `ROLE_CLIENT_APP`；新增 web/admin 端时请把认证路径改为 `/api/{client}/auth`。
 - 仓库按约定忽略 `db/`、`docs/`、`deploy/`；新环境需把 auth-starter 的 `db/auth.sql` 复制到 `db/` 后执行。

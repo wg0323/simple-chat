@@ -13,6 +13,10 @@ public enum ErrorCode {
     NOT_FOUND(40400, 404, "资源不存在"),
     CONFLICT(40900, 409, "状态冲突"),
     USERNAME_EXISTS(40901, 409, "用户名已存在"),
+    CALL_NOT_FOUND(40410, 404, "通话不存在"),
+    CALL_FORBIDDEN(40310, 403, "无权操作该通话"),
+    CALL_STATE_INVALID(40910, 409, "当前通话状态不允许该操作"),
+    CALL_BUSY(40911, 409, "通话忙线"),
     SYSTEM_ERROR(50000, 500, "系统异常");
 
     private final int code;

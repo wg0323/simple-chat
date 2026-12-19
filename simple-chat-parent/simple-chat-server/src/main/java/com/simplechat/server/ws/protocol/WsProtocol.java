@@ -17,6 +17,13 @@ public final class WsProtocol {
     public static final String TYPE_MESSAGE_NEW = "message.new";
     public static final String TYPE_CONVERSATION_CHANGED = "conversation.changed";
     public static final String TYPE_FRIEND_REQUEST = "friend.request";
+    public static final String TYPE_CALL_INVITE = "call.invite";
+    public static final String TYPE_CALL_ACCEPTED = "call.accepted";
+    public static final String TYPE_CALL_REJECTED = "call.rejected";
+    public static final String TYPE_CALL_CANCELED = "call.canceled";
+    public static final String TYPE_CALL_ENDED = "call.ended";
+    public static final String TYPE_CALL_TIMEOUT = "call.timeout";
+    public static final String CALL_EVENT_PREFIX = "call.";
 
     public static final String ACTION_CREATED = "created";
     public static final String ACTION_REMOVED = "removed";

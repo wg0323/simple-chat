@@ -1,6 +1,7 @@
 package com.simplechat.app.navigation
 
 import android.Manifest
+import android.app.Application
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -47,6 +48,7 @@ import com.simplechat.app.R
 import com.simplechat.app.SessionState
 import com.simplechat.app.feature.auth.LoginRoute
 import com.simplechat.app.feature.auth.RegisterRoute
+import com.simplechat.app.feature.call.CallRoute
 import com.simplechat.app.feature.chats.ChatRoute
 import com.simplechat.app.feature.chats.ConversationListRoute
 import com.simplechat.app.feature.contacts.ContactsRoute
@@ -124,12 +126,28 @@ private fun AuthNav(container: AppContainer) {
 private fun MainNav(container: AppContainer) {
     val navController = rememberNavController()
     val pendingChat by container.pendingChat.collectAsStateWithLifecycle()
+    val incomingCall by container.callCoordinator.incoming.collectAsStateWithLifecycle()
 
     LaunchedEffect(pendingChat) {
         val target = pendingChat ?: return@LaunchedEffect
         container.pendingChat.value = null
         navController.navigate(
             "chat/${target.conversationId}?title=${Uri.encode(target.title)}&group=${target.isGroup}"
+        ) {
+            launchSingleTop = true
+        }
+    }
+    LaunchedEffect(incomingCall) {
+        val invite = incomingCall ?: return@LaunchedEffect
+        val inviteCallId = invite.callId ?: return@LaunchedEffect
+        if (navController.currentDestination?.route?.startsWith("call/") == true) {
+            return@LaunchedEffect
+        }
+        val callerName = invite.callerName.orEmpty()
+        navController.navigate(
+            "call/${Uri.encode(inviteCallId)}?role=callee" +
+                "&conversationId=${Uri.encode(invite.conversationId.orEmpty())}" +
+                "&title=${Uri.encode(callerName)}&callerName=${Uri.encode(callerName)}"
         ) {
             launchSingleTop = true
         }
@@ -239,6 +257,50 @@ private fun MainNav(container: AppContainer) {
                 title = entry.arguments?.getString("title").orEmpty(),
                 isGroup = entry.arguments?.getBoolean("group") ?: false,
                 onBack = { navController.popBackStack() },
+                onVideoCall = {
+                    val chatTitle = entry.arguments?.getString("title").orEmpty()
+                    val chatConversationId = entry.arguments?.getString("conversationId").orEmpty()
+                    navController.navigate(
+                        "call/new?role=caller" +
+                            "&conversationId=${Uri.encode(chatConversationId)}" +
+                            "&title=${Uri.encode(chatTitle)}&callerName="
+                    ) {
+                        launchSingleTop = true
+                    }
+                },
+            )
+        }
+        composable(
+            route = "call/{callId}?role={role}&conversationId={conversationId}" +
+                "&title={title}&callerName={callerName}",
+            arguments = listOf(
+                navArgument("callId") { type = NavType.StringType },
+                navArgument("role") { type = NavType.StringType },
+                navArgument("conversationId") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+                navArgument("title") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+                navArgument("callerName") {
+                    type = NavType.StringType
+                    defaultValue = ""
+                },
+            ),
+        ) { entry ->
+            val application = LocalContext.current.applicationContext as Application
+            val callIdArg = entry.arguments?.getString("callId").orEmpty()
+            CallRoute(
+                container = container,
+                application = application,
+                role = entry.arguments?.getString("role").orEmpty(),
+                callId = callIdArg.takeIf { it != "new" },
+                conversationId = entry.arguments?.getString("conversationId")?.takeIf { it.isNotBlank() },
+                title = entry.arguments?.getString("title").orEmpty(),
+                callerName = entry.arguments?.getString("callerName").orEmpty(),
+                onFinished = { navController.popBackStack() },
             )
         }
     }

@@ -33,4 +33,13 @@ public interface WsEventPublisher {
      * @param request  好友申请
      */
     void publishFriendRequest(Long toUserId, FriendRequestVO request);
+
+    /**
+     * 发布定向呼叫事件。
+     *
+     * @param userId 接收方用户 ID
+     * @param type   事件类型，取值见 WsProtocol 的 call.* 常量
+     * @param data   下发给客户端的数据
+     */
+    void publishCallEvent(Long userId, String type, Object data);
 }

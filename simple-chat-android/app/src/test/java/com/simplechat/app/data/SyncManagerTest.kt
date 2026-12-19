@@ -2,6 +2,8 @@ package com.simplechat.app.data
 
 import com.google.gson.Gson
 import com.simplechat.app.data.model.ApiEnvelope
+import com.simplechat.app.data.model.CallDto
+import com.simplechat.app.data.model.CallTokenDto
 import com.simplechat.app.data.model.ConversationDto
 import com.simplechat.app.data.model.FriendDto
 import com.simplechat.app.data.model.LoginRequest
@@ -282,5 +284,27 @@ class SyncManagerTest {
         ): ApiEnvelope<MomentCommentDto> = error("unused")
 
         override suspend fun deleteMomentComment(id: String): ApiEnvelope<Any> = error("unused")
+
+        override suspend fun startCall(
+            idempotencyKey: String,
+            contentDigest: String,
+            body: RequestBody,
+        ): ApiEnvelope<CallDto> = error("unused")
+
+        override suspend fun acceptCall(idempotencyKey: String, id: String): ApiEnvelope<CallDto> =
+            error("unused")
+
+        override suspend fun rejectCall(idempotencyKey: String, id: String): ApiEnvelope<CallDto> =
+            error("unused")
+
+        override suspend fun cancelCall(idempotencyKey: String, id: String): ApiEnvelope<CallDto> =
+            error("unused")
+
+        override suspend fun endCall(idempotencyKey: String, id: String): ApiEnvelope<CallDto> =
+            error("unused")
+
+        override suspend fun call(id: String): ApiEnvelope<CallDto> = error("unused")
+
+        override suspend fun callToken(id: String): ApiEnvelope<CallTokenDto> = error("unused")
     }
 }

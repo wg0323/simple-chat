@@ -7,10 +7,11 @@
 #   MySQL  33306 -> 3306
 #   Redis  36379 -> 6379
 #   MinIO  39000 -> 9000（API）、39001 -> 9001（Console）
+#   LiveKit 7880 -> 7880（信令）、7881 -> 7881（ICE/TCP）、50000-50100 -> 50000-50100/udp（媒体）
 #
 # 数据目录（宿主机）：D:/docker/simple-chat/{mysql,redis,minio}/data
 #
-# 资源上限（开发环境）：MySQL 2048m / Redis 2560m / MinIO 1024m
+# 资源上限（开发环境）：MySQL 2048m / Redis 2560m / MinIO 1024m / LiveKit 512m
 #
 # 用法：
 #   docker compose up -d
@@ -112,3 +113,22 @@ services:
       - "D:/docker/simple-chat/minio/data:/data"
       - "D:/docker/minio/data:/from:ro"
       - "./deploy/compose/scripts/minio-entrypoint.sh:/scripts/minio-entrypoint.sh:ro"
+
+  # ---------------- LiveKit（开发阶段单节点 SFU，host 端口 7880/7881 + 50000-50100/udp） ----------------
+  livekit:
+    image: livekit/livekit-server:v1.14.1
+    container_name: simple-chat-livekit
+    restart: unless-stopped
+    mem_limit: 512m
+    command: --config /etc/livekit.yaml
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "50000-50100:50000-50100/udp"
+    volumes:
+      - "./deploy/livekit/dev.yaml:/etc/livekit.yaml:ro"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:7880/ || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 12

@@ -135,6 +135,10 @@ public class StreamDispatchConsumer implements SmartLifecycle {
                     new WsPacket(WsProtocol.TYPE_FRIEND_REQUEST, event.getData()));
             return;
         }
+        if (event.getType() != null && event.getType().startsWith(WsProtocol.CALL_EVENT_PREFIX)) {
+            wsPushService.push(event.getUserId(), new WsPacket(event.getType(), event.getData()));
+            return;
+        }
         log.debug("忽略未知投递事件类型: {}", event.getType());
     }
 

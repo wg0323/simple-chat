@@ -36,6 +36,7 @@ sealed interface SocketEvent {
     data class MessageNew(val conversationId: String, val message: MessageDto) : SocketEvent
     data class ConversationChanged(val conversationId: String, val action: String) : SocketEvent
     data class FriendRequest(val conversationId: String?) : SocketEvent
+    data class CallEvent(val type: String, val data: String) : SocketEvent
 }
 
 /**
@@ -219,7 +220,8 @@ class ChatSocket(
         } catch (_: Exception) {
             return null
         }
-        return when (frame.optString("type")) {
+        val type = frame.optString("type")
+        return when (type) {
             "ready" -> SocketEvent.Ready
             "message.new" -> {
                 val data = frame.optJSONObject("data") ?: return null
@@ -237,7 +239,11 @@ class ChatSocket(
                 )
             }
             "friend.request" -> SocketEvent.FriendRequest(null)
-            else -> null
+            else -> if (type.startsWith("call.")) {
+                SocketEvent.CallEvent(type, (frame.optJSONObject("data") ?: JSONObject()).toString())
+            } else {
+                null
+            }
         }
     }
 

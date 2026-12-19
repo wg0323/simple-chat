@@ -53,6 +53,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Keyboard
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.compose.material.icons.outlined.PhotoLibrary
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -132,6 +133,7 @@ fun ChatRoute(
     title: String,
     isGroup: Boolean,
     onBack: () -> Unit,
+    onVideoCall: () -> Unit,
 ) {
     val viewModel: ChatViewModel = viewModel(
         factory = ChatViewModel.factory(container, conversationId, isGroup)
@@ -171,6 +173,7 @@ fun ChatRoute(
         onRecordStop = viewModel::stopRecording,
         onRecordCancelArmed = viewModel::updateRecordCancel,
         onPlayVoice = viewModel::toggleVoice,
+        onVideoCall = onVideoCall,
     )
 }
 
@@ -191,6 +194,7 @@ fun ChatScreen(
     onRecordStop: (Boolean) -> Unit,
     onRecordCancelArmed: (Boolean) -> Unit,
     onPlayVoice: (String, String?) -> Unit,
+    onVideoCall: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     StatusBarAppearance(useLightIcons = false)
@@ -201,7 +205,7 @@ fun ChatScreen(
             .background(Color.White)
             .imePadding(),
     ) {
-        ChatHeader(title = title, onBack = onBack)
+        ChatHeader(title = title, isGroup = isGroup, onBack = onBack, onVideoCall = onVideoCall)
         HorizontalDivider(color = NavBorder, thickness = 1.dp)
         when (state) {
             ChatUiState.Loading -> Box(
@@ -256,7 +260,12 @@ fun ChatScreen(
 }
 
 @Composable
-private fun ChatHeader(title: String, onBack: () -> Unit) {
+private fun ChatHeader(
+    title: String,
+    isGroup: Boolean,
+    onBack: () -> Unit,
+    onVideoCall: () -> Unit,
+) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -294,6 +303,19 @@ private fun ChatHeader(title: String, onBack: () -> Unit) {
                 text = stringResource(R.string.active_now),
                 color = TextSecondary,
                 fontSize = 12.sp,
+            )
+        }
+        if (!isGroup) {
+            Icon(
+                imageVector = Icons.Outlined.Videocam,
+                contentDescription = stringResource(R.string.call_video),
+                tint = TextPrimary,
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onVideoCall)
+                    .padding(8.dp),
             )
         }
     }

@@ -66,6 +66,15 @@ public class WsEventPublisherImpl implements WsEventPublisher {
         publishAfterCommit(event);
     }
 
+    @Override
+    public void publishCallEvent(Long userId, String type, Object data) {
+        DispatchEvent event = new DispatchEvent();
+        event.setType(type);
+        event.setUserId(userId);
+        event.setData(objectMapper.valueToTree(data));
+        publishAfterCommit(event);
+    }
+
     private void publishAfterCommit(DispatchEvent event) {
         if (TransactionSynchronizationManager.isSynchronizationActive()) {
             TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {

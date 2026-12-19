@@ -82,6 +82,19 @@ simple-chat:
     access-key: ${MINIO_ACCESS_KEY:admin}
     secret-key: ${MINIO_SECRET_KEY:12345678}
     bucket: simple-chat
+  livekit:
+    # 下发给客户端的 LiveKit 信令地址；真机/模拟器联调建议设 LIVEKIT_URL=ws://<宿主机局域网IP>:7880。
+    # 未设置时默认回环地址，Android Debug 端会把 127.0.0.1/localhost 替换为 gradle.properties 的 serverHost。
+    url: ${LIVEKIT_URL:ws://127.0.0.1:7880}
+    api-key: ${LIVEKIT_API_KEY:devkey}
+    api-secret: ${LIVEKIT_API_SECRET:simple-chat-dev-livekit-secret-0123456789}
+    token-ttl-seconds: 600
+  call:
+    ring-timeout-seconds: 30
+    lock-ttl-seconds: 60
+    active-lock-ttl-seconds: 14400
+    max-call-seconds: 14400
+    sweep-interval-ms: 1000
 
 idempotent:
   min-key-length: 8

@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import com.simplechat.app.data.CallCoordinator
 import com.simplechat.app.data.ChatSocket
 import com.simplechat.app.data.ConversationStore
 import com.simplechat.app.data.ConversationTitleCache
@@ -36,6 +37,7 @@ class AppViewModel(
     private val conversationStore: ConversationStore,
     private val messageStore: LocalMessageStore,
     private val syncManager: SyncManager,
+    private val callCoordinator: CallCoordinator,
 ) : ViewModel() {
 
     val sessionState: StateFlow<SessionState> = sessionStore.session
@@ -57,6 +59,7 @@ class AppViewModel(
                     conversationCache.clear()
                     conversationStore.clear()
                     messageStore.clear()
+                    callCoordinator.reset()
                 } else if (session.userId != connectedUserId) {
                     connectedUserId = session.userId
                     syncJob?.cancel()
@@ -74,6 +77,7 @@ class AppViewModel(
                         messageStore.merge(event.conversationId, listOf(event.message))
                     }
                     is SocketEvent.Ready -> triggerSync()
+                    is SocketEvent.CallEvent -> callCoordinator.onSocketEvent(event)
                     else -> Unit
                 }
             }
@@ -104,6 +108,7 @@ class AppViewModel(
                     conversationStore = container.conversationStore,
                     messageStore = container.localMessageStore,
                     syncManager = container.syncManager,
+                    callCoordinator = container.callCoordinator,
                 )
             }
         }

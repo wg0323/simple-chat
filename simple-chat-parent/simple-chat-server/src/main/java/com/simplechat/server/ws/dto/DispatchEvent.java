@@ -12,7 +12,7 @@ import java.util.List;
 public class DispatchEvent {
 
     /**
-     * 事件类型：message.new / conversation.changed / friend.request。
+     * 事件类型：message.new / conversation.changed / friend.request / call.*。
      */
     private String type;
 

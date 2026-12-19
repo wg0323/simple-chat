@@ -1,6 +1,8 @@
 package com.simplechat.app.data
 
 import com.simplechat.app.data.model.ApiEnvelope
+import com.simplechat.app.data.model.CallDto
+import com.simplechat.app.data.model.CallTokenDto
 import com.simplechat.app.data.model.ConversationDto
 import com.simplechat.app.data.model.FriendDto
 import com.simplechat.app.data.model.FriendQrCodeDto
@@ -168,6 +170,43 @@ interface ApiService {
 
     @DELETE("api/moments/comments/{id}")
     suspend fun deleteMomentComment(@Path("id") id: String): ApiEnvelope<Any>
+
+    @POST("api/calls")
+    suspend fun startCall(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Header("Content-Digest") contentDigest: String,
+        @Body body: RequestBody,
+    ): ApiEnvelope<CallDto>
+
+    @POST("api/calls/{id}/accept")
+    suspend fun acceptCall(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<CallDto>
+
+    @POST("api/calls/{id}/reject")
+    suspend fun rejectCall(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<CallDto>
+
+    @POST("api/calls/{id}/cancel")
+    suspend fun cancelCall(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<CallDto>
+
+    @POST("api/calls/{id}/end")
+    suspend fun endCall(
+        @Header("Idempotency-Key") idempotencyKey: String,
+        @Path("id") id: String,
+    ): ApiEnvelope<CallDto>
+
+    @GET("api/calls/{id}")
+    suspend fun call(@Path("id") id: String): ApiEnvelope<CallDto>
+
+    @GET("api/calls/{id}/token")
+    suspend fun callToken(@Path("id") id: String): ApiEnvelope<CallTokenDto>
 }
 
 /**
